@@ -68,6 +68,86 @@ pub(super) fn summarize_privacy(
     }
 }
 
+/// Peels one wrapper layer around a Status payload.
+fn unwrap_status_step<'a>(current: &'a wa::Message) -> Option<&'a wa::Message> {
+    current
+        .device_sent_message
+        .as_option()
+        .and_then(|w| w.message.as_option())
+        .or_else(|| {
+            current
+                .ephemeral_message
+                .as_option()
+                .and_then(|w| w.message.as_option())
+        })
+        .or_else(|| {
+            current
+                .view_once_message
+                .as_option()
+                .and_then(|w| w.message.as_option())
+        })
+        .or_else(|| {
+            current
+                .view_once_message_v2
+                .as_option()
+                .and_then(|w| w.message.as_option())
+        })
+        .or_else(|| {
+            current
+                .view_once_message_v2_extension
+                .as_option()
+                .and_then(|w| w.message.as_option())
+        })
+        .or_else(|| {
+            current
+                .document_with_caption_message
+                .as_option()
+                .and_then(|w| w.message.as_option())
+        })
+        .or_else(|| {
+            current
+                .edited_message
+                .as_option()
+                .and_then(|w| w.message.as_option())
+        })
+        .or_else(|| {
+            current
+                .associated_child_message
+                .as_option()
+                .and_then(|w| w.message.as_option())
+        })
+        .or_else(|| {
+            current
+                .status_mention_message
+                .as_option()
+                .and_then(|w| w.message.as_option())
+        })
+        .or_else(|| {
+            current
+                .group_status_mention_message
+                .as_option()
+                .and_then(|w| w.message.as_option())
+        })
+        .or_else(|| {
+            current
+                .status_add_yours
+                .as_option()
+                .and_then(|w| w.message.as_option())
+        })
+        .or_else(|| {
+            current
+                .group_status_message
+                .as_option()
+                .and_then(|w| w.message.as_option())
+        })
+        .or_else(|| {
+            current
+                .group_status_message_v2
+                .as_option()
+                .and_then(|w| w.message.as_option())
+        })
+}
+
 /// Peels every wrapper WhatsApp uses around a Status payload (including
 /// `associatedChildMessage`, `statusMentionMessage`, `statusAddYours`, and
 /// `groupStatusMessage{,V2}`), which `MessageExt::get_base_message` does not
@@ -75,88 +155,28 @@ pub(super) fn summarize_privacy(
 pub(super) fn unwrap_status_message<'a>(message: &'a wa::Message) -> &'a wa::Message {
     let mut current = message;
     for _ in 0..8 {
-        let next = current
-            .device_sent_message
-            .as_option()
-            .and_then(|w| w.message.as_option())
-            .or_else(|| {
-                current
-                    .ephemeral_message
-                    .as_option()
-                    .and_then(|w| w.message.as_option())
-            })
-            .or_else(|| {
-                current
-                    .view_once_message
-                    .as_option()
-                    .and_then(|w| w.message.as_option())
-            })
-            .or_else(|| {
-                current
-                    .view_once_message_v2
-                    .as_option()
-                    .and_then(|w| w.message.as_option())
-            })
-            .or_else(|| {
-                current
-                    .view_once_message_v2_extension
-                    .as_option()
-                    .and_then(|w| w.message.as_option())
-            })
-            .or_else(|| {
-                current
-                    .document_with_caption_message
-                    .as_option()
-                    .and_then(|w| w.message.as_option())
-            })
-            .or_else(|| {
-                current
-                    .edited_message
-                    .as_option()
-                    .and_then(|w| w.message.as_option())
-            })
-            .or_else(|| {
-                current
-                    .associated_child_message
-                    .as_option()
-                    .and_then(|w| w.message.as_option())
-            })
-            .or_else(|| {
-                current
-                    .status_mention_message
-                    .as_option()
-                    .and_then(|w| w.message.as_option())
-            })
-            .or_else(|| {
-                current
-                    .group_status_mention_message
-                    .as_option()
-                    .and_then(|w| w.message.as_option())
-            })
-            .or_else(|| {
-                current
-                    .status_add_yours
-                    .as_option()
-                    .and_then(|w| w.message.as_option())
-            })
-            .or_else(|| {
-                current
-                    .group_status_message
-                    .as_option()
-                    .and_then(|w| w.message.as_option())
-            })
-            .or_else(|| {
-                current
-                    .group_status_message_v2
-                    .as_option()
-                    .and_then(|w| w.message.as_option())
-            });
-        match next {
-            Some(inner) => current = inner,
-            None => break,
-        }
+        let Some(next) = unwrap_status_step(current) else {
+            break;
+        };
+        current = next;
     }
     current
+}
+
+/// Whether `message` (at any wrapper layer) carries a dual-upload HD/HEVC copy
+/// of a photo or video status whose standard copy is already a separate status.
+fn is_hd_status(message: &wa::Message) -> bool {
+    let mut current = message;
+    for _ in 0..8 {
+        if super::hd_copy(current) {
+            return true;
+        }
+        let Some(next) = unwrap_status_step(current) else {
+            break;
+        };
+        current = next;
+    }
+    false
 }
 
 fn status_style(base: &wa::Message) -> (Option<u32>, Option<i32>) {
@@ -167,6 +187,46 @@ fn status_style(base: &wa::Message) -> (Option<u32>, Option<i32>) {
 }
 
 impl Worker {
+    /// Removes dual-upload HD/HEVC status copies that were archived before
+    /// `is_hd_status` filtered them.
+    pub(super) fn backfill_hd_statuses(&mut self) {
+        const KEY: &str = "hd_statuses_v1";
+        if self.archive.meta(KEY).ok().flatten().as_deref() == Some("1") {
+            return;
+        }
+        let rows = match self.archive.statuses_with_raw() {
+            Ok(rows) => rows,
+            Err(error) => {
+                log::warn!("could not read archived statuses: {error}");
+                return;
+            }
+        };
+        let mut removed = 0;
+        let mut failed = false;
+        for (id, raw) in rows {
+            let Ok(message) = wa::Message::decode_from_slice(&raw) else {
+                continue;
+            };
+            if !is_hd_status(&message) {
+                continue;
+            }
+            match self.archive.delete_status(&id) {
+                Ok(_) => removed += 1,
+                Err(error) => {
+                    log::warn!("could not remove an archived HD status: {error}");
+                    failed = true;
+                }
+            }
+        }
+        if !failed {
+            let _ = self.archive.set_meta(KEY, "1");
+        }
+        if removed > 0 {
+            log::info!("removed {removed} archived HD/HEVC status copies");
+            self.emit_statuses();
+        }
+    }
+
     /// Prunes expired (>24h) statuses and emits all active statuses to the UI.
     pub(super) fn emit_statuses(&mut self) {
         let cutoff = status_cutoff();
@@ -209,6 +269,9 @@ impl Worker {
         }
         let timestamp = info.timestamp.as_secs();
         if timestamp < status_cutoff() {
+            return;
+        }
+        if is_hd_status(message) {
             return;
         }
         let Some(content) = classify_base(base) else {
@@ -291,6 +354,9 @@ impl Worker {
                 continue;
             }
             if base.reaction_message.is_set() || base.enc_reaction_message.is_set() {
+                continue;
+            }
+            if is_hd_status(message) {
                 continue;
             }
             let Some(content) = classify_base(base) else {
@@ -1225,5 +1291,68 @@ mod tests {
         assert!(events
             .iter()
             .any(|e| matches!(e, Event::StatusUpdated(s) if s.id == "st-phone-viewed" && s.viewed)));
+    }
+
+    #[test]
+    fn ingest_skips_wrapped_and_direct_hd_or_hevc_status_copies() {
+        use wa::context_info::PairedMediaType;
+        use wa::message_association::AssociationType;
+
+        let (mut worker, _events_rx, _cmd_rx, _wa_rx) =
+            crate::backend::worker::receipt_tests::worker();
+        let now = crate::util::now();
+
+        let make_video = |paired: Option<PairedMediaType>| {
+            let mut proto = wa::Message::default();
+            proto.video_message = MessageField::some({
+                let mut video = wa::message::VideoMessage::default();
+                video.mimetype = Some("video/mp4".into());
+                if let Some(paired) = paired {
+                    video.context_info = MessageField::some({
+                        let mut context = wa::ContextInfo::default();
+                        context.paired_media_type = Some(paired);
+                        context
+                    });
+                }
+                video
+            });
+            proto
+        };
+
+        let mut wrapped = wa::Message::default();
+        wrapped.associated_child_message = MessageField::some({
+            let mut fp = wa::message::FutureProofMessage::default();
+            fp.message = MessageField::some(make_video(None));
+            fp
+        });
+        wrapped.message_context_info = MessageField::some({
+            let mut context = wa::MessageContextInfo::default();
+            context.message_association = MessageField::some({
+                let mut association = wa::MessageAssociation::default();
+                association.association_type = Some(AssociationType::HEVC_VIDEO_DUAL_UPLOAD);
+                association
+            });
+            context
+        });
+
+        let direct = make_video(Some(PairedMediaType::HEVC_VIDEO_CHILD));
+
+        for (id, payload) in [("st-hevc-wrapped", wrapped), ("st-hevc-direct", direct)] {
+            let info = MessageInfo {
+                source: MessageSource {
+                    chat: Jid::status_broadcast(),
+                    sender: "628555@s.whatsapp.net".parse().unwrap(),
+                    is_from_me: false,
+                    is_group: true,
+                    ..Default::default()
+                },
+                id: id.into(),
+                push_name: "Aldi".into(),
+                timestamp: whatsapp_rust::wacore::time::from_secs(now - 5).unwrap(),
+                ..Default::default()
+            };
+            worker.ingest_status(&Arc::new(payload), &info);
+            assert!(worker.archive.status_by_id(id).unwrap().is_none());
+        }
     }
 }

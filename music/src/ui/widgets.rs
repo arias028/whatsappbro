@@ -47,7 +47,7 @@ pub fn time_toggle(ui: &Ui, hit: Rect, at: Pos2, g: std::sync::Arc<egui::Galley>
 
 /// Right-to-left `text`, shortened at its logical end with "…" until it fits `width`
 /// (egui would cut the right side, the start of the line).
-fn rtl_fit(ui: &Ui, text: &str, font: &egui::FontId, width: f32) -> String {
+pub(super) fn rtl_fit(ui: &Ui, text: &str, font: &egui::FontId, width: f32) -> String {
     let fits = |s: &str| ui.fonts_mut(|f| f.layout_job(crate::bidi::job(s, font.clone(), Color32::WHITE)).size().x) <= width;
     if fits(text) {
         return text.to_owned();
@@ -170,7 +170,7 @@ pub fn galley_tipped(ui: &Ui, pos: Pos2, g: std::sync::Arc<egui::Galley>, color:
     tip_if_elided(ui, Rect::from_min_size(pos, g.size()), &g, text);
 }
 
-fn tip_full_text(ui: &Ui, rect: Rect, text: &str) {
+pub(super) fn tip_full_text(ui: &Ui, rect: Rect, text: &str) {
     if text.is_empty() || ui.is_sizing_pass() {
         return;
     }
@@ -249,7 +249,7 @@ pub fn title_at(ui: &Ui, pos: Pos2, title: &str, explicit: bool, font: egui::Fon
 
 /// A rounded square with an E cut out of it, `side` pixels across, as white coverage
 /// (8×8 samples a pixel) for tinting: smooth edges, and the E shows what's behind.
-fn badge_mask(side: usize) -> egui::ColorImage {
+pub(super) fn badge_mask(side: usize) -> egui::ColorImage {
     let s = side as f32;
     let radius = s * 0.24;
     // The E, in fractions of the side.
@@ -405,7 +405,7 @@ pub fn icon_button(ui: &mut Ui, glyph: char, size: f32, name: &str, active: bool
     resp
 }
 
-const ICON_BUTTON_PADDING: f32 = 16.0;
+pub(super) const ICON_BUTTON_PADDING: f32 = 16.0;
 
 /// Dark or light text, whichever reads on `bg`.
 pub fn contrast(bg: Color32) -> Color32 {
@@ -493,7 +493,7 @@ pub fn chip(ui: &mut Ui, label: &str, selected: bool) -> Response {
 /// The size to fetch an image at for `px` pixels: rounded up to a few fixed steps, so
 /// resizing the window doesn't fetch a new size every frame and small covers (rows,
 /// sidebar, player bar) share one download.
-fn fetch_px(px: u32) -> u32 {
+pub(super) fn fetch_px(px: u32) -> u32 {
     const STEPS: [u32; 9] = [60, 120, 180, 240, 360, 544, 720, 960, 1200];
     STEPS.into_iter().find(|&s| s >= px).unwrap_or(1200)
 }
@@ -502,7 +502,7 @@ fn fetch_px(px: u32) -> u32 {
 /// last for the same cover. A cover that changes size (going full screen, resizing the
 /// window) keeps showing instead of blanking until the new size arrives, or for good
 /// if that download fails.
-fn steady_url(ctx: &egui::Context, base: &str, px: u32) -> String {
+pub(super) fn steady_url(ctx: &egui::Context, base: &str, px: u32) -> String {
     let want = sized(base, px);
     let id = egui::Id::new(("cover-shown", base));
     let ready = matches!(egui::Image::new(want.as_str()).load_for_size(ctx, Vec2::splat(px as f32)), Ok(egui::load::TexturePoll::Ready { .. }));
@@ -666,7 +666,7 @@ pub fn paint_disc(ui: &Ui, site: egui::Id, center: Pos2, r: f32, thumbs: &[Thumb
 }
 
 /// One disc, if its texture is ready; false while it downloads (the loader wakes the UI).
-fn disc_at(ui: &Ui, center: Pos2, r: f32, url: &str, uv: Rect, angle: f32, tint: Color32) -> bool {
+pub(super) fn disc_at(ui: &Ui, center: Pos2, r: f32, url: &str, uv: Rect, angle: f32, tint: Color32) -> bool {
     let Ok(egui::load::TexturePoll::Ready { texture }) = egui::Image::new(url).load_for_size(ui.ctx(), Vec2::splat(r * 2.0)) else { return false };
     let (uc, uh) = (uv.center(), uv.width() / 2.0);
     let mut mesh = egui::Mesh::with_texture(texture.id);
@@ -687,25 +687,25 @@ fn disc_at(ui: &Ui, center: Pos2, r: f32, url: &str, uv: Rect, angle: f32, tint:
 }
 
 /// Seconds a new sleeve takes to dissolve over the last one.
-const COVER_XFADE: f64 = 0.45;
+pub(super) const COVER_XFADE: f64 = 0.45;
 
 /// What a sleeve slot last painted: the image on screen, the one dissolving in over it,
 /// and the timestamps that drive the dissolve.
 #[derive(Clone)]
-struct Shown {
-    url: String,
-    uv: Rect,
-    to: Option<String>,
+pub(super) struct Shown {
+    pub(super) url: String,
+    pub(super) uv: Rect,
+    pub(super) to: Option<String>,
     /// When the change was first seen, to give up on a cover that never downloads.
-    swap_at: f64,
+    pub(super) swap_at: f64,
     /// When the dissolve started; None while the incoming image downloads.
-    fade_from: Option<f64>,
+    pub(super) fade_from: Option<f64>,
 }
 
 /// Paint `url` into this slot, dissolving from the cover `site` showed last when it
 /// changes. The last cover stays up until the new one has downloaded, so a track
 /// change never blinks through the placeholder.
-fn dissolve(ui: &Ui, site: egui::Id, url: &str, uv: Rect, ready: bool, paint: &mut dyn FnMut(&str, Rect, f32)) {
+pub(super) fn dissolve(ui: &Ui, site: egui::Id, url: &str, uv: Rect, ready: bool, paint: &mut dyn FnMut(&str, Rect, f32)) {
     let ctx = ui.ctx();
     let now = ctx.input(|i| i.time);
     let key = site.with("cover-shown");
@@ -754,7 +754,7 @@ fn dissolve(ui: &Ui, site: egui::Id, url: &str, uv: Rect, ready: bool, paint: &m
 }
 
 /// [`paint_remote`] for a sleeve that dissolves between tracks instead of swapping.
-fn cover_xfade(ui: &Ui, site: egui::Id, rect: Rect, radius: f32, url: &str, uv: Rect, tint: Color32) {
+pub(super) fn cover_xfade(ui: &Ui, site: egui::Id, rect: Rect, radius: f32, url: &str, uv: Rect, tint: Color32) {
     let ready = matches!(egui::Image::new(url).load_for_size(ui.ctx(), rect.size()), Ok(egui::load::TexturePoll::Ready { .. }));
     dissolve(ui, site, url, uv, ready, &mut |u, uv, a| paint_remote(ui, u, rect, radius, uv, tint.gamma_multiply(a)));
 }
@@ -879,7 +879,7 @@ pub fn video_card(ui: &mut Ui, c: &Card, width: f32, acts: &mut Vec<Action>) {
 /// card's words sit on it. The mesh's top edge follows the card's rounded corners
 /// (vertices sampled along the arcs, their colour reading their height), so the
 /// darkness never pokes past the rounding.
-fn scrim(ui: &Ui, rect: Rect, radius: f32, strength: f32) {
+pub(super) fn scrim(ui: &Ui, rect: Rect, radius: f32, strength: f32) {
     let alpha_at = |y: f32| {
         let t = ((y - rect.top()) / rect.height()).clamp(0.0, 1.0);
         if t < 0.30 {
@@ -998,7 +998,7 @@ pub fn icon_turned(ui: &Ui, center: Pos2, glyph: char, size: f32, color: Color32
     ui.painter().add(egui::epaint::TextShape::new(pos, g, color).with_angle(angle));
 }
 
-fn more_button(ui: &mut Ui, rect: Rect, id: egui::Id, label: &str) -> Response {
+pub(super) fn more_button(ui: &mut Ui, rect: Rect, id: egui::Id, label: &str) -> Response {
     let response = named(ui.interact(rect, id, Sense::click()), label)
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     if response.hovered() || egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&response)) {
@@ -1062,7 +1062,7 @@ pub fn menu_choice(ui: &mut Ui, label: &str, on: bool) -> bool {
 }
 
 /// A menu row marked with the app's own star, filled once the song is liked.
-fn menu_action_star(ui: &mut Ui, liked: bool, label: &str) -> bool {
+pub(super) fn menu_action_star(ui: &mut Ui, liked: bool, label: &str) -> bool {
     menu_row(ui, label, |ui, at, color| {
         let glyph = if liked { super::glyphs::STAR_FILLED } else { super::glyphs::STAR };
         super::glyphs::draw(ui, at, 16.0, glyph, color);
@@ -1525,7 +1525,7 @@ pub fn track_row(ui: &mut Ui, t: &Track, o: &RowOpts, acts: &mut Vec<Action>) ->
 }
 
 /// An 18 px tick box centred on `c`, white like a primary pill when ticked.
-fn checkbox(ui: &Ui, c: Pos2, on: bool) {
+pub(super) fn checkbox(ui: &Ui, c: Pos2, on: bool) {
     let r = Rect::from_center_size(c, Vec2::splat(18.0));
     if on {
         ui.painter().rect_filled(r, 5.0, theme::text());
@@ -1616,7 +1616,7 @@ pub fn shelf_header_ext(ui: &mut Ui, title: &str, strap: Option<&str>, strap_thu
 }
 
 /// Aligned starts for complete viewport pages, with a full final page.
-fn shelf_page_starts(count: usize, visible: usize) -> Vec<usize> {
+pub(super) fn shelf_page_starts(count: usize, visible: usize) -> Vec<usize> {
     let visible = visible.max(1);
     let last = count.saturating_sub(visible);
     let mut starts = vec![0];
@@ -1631,7 +1631,7 @@ fn shelf_page_starts(count: usize, visible: usize) -> Vec<usize> {
     starts
 }
 
-fn shelf_page_target(starts: &[usize], step: f32, end: f32, from: f32, nudge: i32) -> f32 {
+pub(super) fn shelf_page_target(starts: &[usize], step: f32, end: f32, from: f32, nudge: i32) -> f32 {
     let offsets = starts.iter().map(|i| *i as f32 * step);
     if nudge > 0 {
         offsets.chain(std::iter::once(end)).find(|&x| x > from + 0.5).unwrap_or(end)
@@ -1640,7 +1640,7 @@ fn shelf_page_target(starts: &[usize], step: f32, end: f32, from: f32, nudge: i3
     }
 }
 
-fn shelf_arrows_id(id: &str) -> egui::Id {
+pub(super) fn shelf_arrows_id(id: &str) -> egui::Id {
     egui::Id::new(("hscroll", id)).with("arrows")
 }
 
@@ -1758,7 +1758,7 @@ pub fn h_scroll<R>(ui: &mut Ui, id: &str, nudge: i32, count: usize, item_width: 
 }
 
 /// What a drag on a shelf asks of it this frame: move it by, or coast it on by, points.
-enum ShelfDrag {
+pub(super) enum ShelfDrag {
     Idle,
     Move(f32),
     Coast(f32),
@@ -1768,7 +1768,7 @@ enum ShelfDrag {
 /// started for the rest of it, as phones and browsers do with a scroller inside a page:
 /// the shelf sideways, the page up and down. The mouse's left button drags the shelf
 /// sideways only, once it has gone too far for a click. Let go, and it coasts on.
-fn shelf_drag(ui: &Ui, resp: &Response, state_id: egui::Id) -> ShelfDrag {
+pub(super) fn shelf_drag(ui: &Ui, resp: &Response, state_id: egui::Id) -> ShelfDrag {
     use egui::style::ScrollAnimation;
     /// How far a drag goes before it counts (and before its direction does), points.
     const LOCK: f32 = 6.0;
@@ -1934,423 +1934,6 @@ pub fn skeleton(ui: &mut Ui, time: f64, rows: usize, card: f32) {
     }
 }
 
-#[cfg(test)]
-mod elided_tests {
-    #[test]
-    fn elided_detects_single_and_multiline_truncation() {
-        let ctx = egui::Context::default();
-        ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
-        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            let font = egui::FontId::proportional(13.0);
-            let long = "A long setting description that cannot fit in a narrow column without being cut off";
-            let cut = super::galley(ui, long, font.clone(), egui::Color32::WHITE, 80.0);
-            assert!(super::is_elided(&cut, long));
-            let fit = super::galley(ui, "Short", font.clone(), egui::Color32::WHITE, 200.0);
-            assert!(!super::is_elided(&fit, "Short"));
-            let literal = super::galley(ui, "Wait…", font.clone(), egui::Color32::WHITE, 200.0);
-            assert!(!super::is_elided(&literal, "Wait…"));
-            let wrap_cut = super::galley_wrapped(ui, long, font.clone(), egui::Color32::WHITE, 80.0, 2);
-            assert!(super::is_elided(&wrap_cut, long));
-            let wrap_fit = super::galley_wrapped(ui, "Short text", font, egui::Color32::WHITE, 200.0, 2);
-            assert!(!super::is_elided(&wrap_fit, "Short text"));
-        });
-        out.textures_delta.clear();
-    }
-}
 
 #[cfg(test)]
-mod time_tests {
-    #[test]
-    fn running_times_keep_their_width() {
-        let ctx = egui::Context::default();
-        // Inter, the app's own font, whose figures are proportional unless asked otherwise.
-        let mut fonts = egui::FontDefinitions::default();
-        fonts.font_data.insert("inter".into(), std::sync::Arc::new(egui::FontData::from_static(include_bytes!("../../assets/fonts/Inter-Regular.ttf"))));
-        fonts.families.insert(egui::FontFamily::Proportional, vec!["inter".into()]);
-        ctx.set_fonts(fonts);
-        // Nothing paints these frames: their texture uploads are let go on purpose.
-        ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
-        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            let font = egui::FontId::proportional(13.0);
-            let width = |s: &str| super::time_galley(ui, s, font.clone(), egui::Color32::WHITE).rows[0].row.size.x;
-            // Inter's 1 is narrower than its 0, so these differ as plain text.
-            let plain = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), font.clone(), egui::Color32::WHITE).size().x;
-            assert!((plain("1:11") - plain("0:00")).abs() > 0.5);
-            for s in ["1:11", "0:00", "2:47", "9:58", "4:44 / 3:21"] {
-                let base = if s.len() > 4 { width("0:00 / 0:00") } else { width("0:00") };
-                assert!((width(s) - base).abs() < 0.01, "{s}: {} vs {base}", width(s));
-            }
-        });
-        out.textures_delta.clear();
-    }
-}
-
-#[cfg(test)]
-mod shelf_scroll_tests {
-    use super::{shelf_page_starts, shelf_page_target};
-
-    #[test]
-    fn arrows_visit_aligned_pages_in_both_directions() {
-        let pages = shelf_page_starts(14, 5);
-        assert_eq!(pages, [0, 5, 9]);
-        let mut target = 0.0;
-        for direction in [1, 1, -1] {
-            target = shelf_page_target(&pages, 198.0, 9.0 * 198.0, target, direction);
-        }
-        assert_eq!(target, 5.0 * 198.0);
-        assert_eq!(shelf_page_target(&pages, 198.0, 9.0 * 198.0, 0.0, -1), 0.0);
-    }
-
-    #[test]
-    fn short_final_page_is_filled_without_overscrolling() {
-        assert_eq!(shelf_page_starts(4, 3), [0, 1]);
-        assert_eq!(shelf_page_starts(3, 3), [0]);
-        assert_eq!(shelf_page_starts(1, 3), [0]);
-        // The old last page is between new page starts after more picks arrive.
-        assert_eq!(shelf_page_target(&shelf_page_starts(11, 3), 436.0, 8.0 * 436.0, 2.0 * 436.0, 1), 3.0 * 436.0);
-    }
-}
-
-#[cfg(test)]
-mod shelf_touch_tests {
-    use egui::{Event, Modifiers, PointerButton, Pos2, RawInput, Rect, TouchDeviceId, TouchId, TouchPhase, Vec2, pos2, vec2};
-
-    /// A page that scrolls up and down with two shelves of cards in it, under a finger
-    /// or a mouse.
-    struct Page {
-        ctx: egui::Context,
-        time: f64,
-        /// Room above the shelves; changing it moves them on the page.
-        above: f32,
-        /// The arrows' nudge for the top shelf, next frame.
-        nudge: i32,
-        /// How many cards the top shelf has, whether more can come in at its end, and where
-        /// its arrows could go as last drawn.
-        count: usize,
-        more: bool,
-        arrows: (bool, bool),
-        /// How wide its cards are.
-        card: f32,
-        /// The top shelf's key: the page it's on, as `pages` gives it.
-        key: String,
-        /// Each shelf's first card, as last drawn, and where it started.
-        cards: [Rect; 2],
-        start: [Pos2; 2],
-        clicks: usize,
-    }
-
-    /// How far each shelf has scrolled, and the page.
-    #[derive(Debug, Clone, Copy)]
-    struct Seen {
-        shelf: [f32; 2],
-        page: f32,
-    }
-
-    #[derive(Clone, Copy)]
-    enum How {
-        Finger,
-        Mouse(PointerButton),
-    }
-
-    const LEFT: How = How::Mouse(PointerButton::Primary);
-
-    impl Page {
-        fn new(touch_screen: bool) -> Self {
-            let mut p = Self { ctx: egui::Context::default(), time: 0.0, above: 100.0, nudge: 0, count: 20, more: false, arrows: (false, false), card: 150.0, key: "shelf-a".into(), cards: [Rect::NOTHING; 2], start: [Pos2::ZERO; 2], clicks: 0 };
-            if touch_screen {
-                // A touch elsewhere first, so the page knows there's a touch screen.
-                p.frame(vec![touch(TouchPhase::Start, pos2(790.0, 590.0)), touch(TouchPhase::End, pos2(790.0, 590.0))]);
-            }
-            p.idle(3);
-            p.start = p.cards.map(|c| c.min);
-            p
-        }
-
-        fn frame(&mut self, events: Vec<Event>) {
-            let raw = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), time: Some(self.time), predicted_dt: 1.0 / 60.0, events, ..Default::default() };
-            self.time += 1.0 / 60.0;
-            let ctx = self.ctx.clone();
-            let key = self.key.clone();
-            let (above, nudge, count, more, width) = (self.above, std::mem::take(&mut self.nudge), self.count, self.more, self.card);
-            let mut arrows = (false, false);
-            let mut cards = [Rect::NOTHING; 2];
-            let mut clicks = 0;
-            let mut out = ctx.run_ui(raw, |ui| {
-                egui::ScrollArea::vertical().id_salt("page").auto_shrink(false).show(ui, |ui| {
-                    ui.add_space(above);
-                    for (s, card) in cards.iter_mut().enumerate() {
-                        let (id, nudge, count, width) = if s == 0 { (key.as_str(), nudge, count, width) } else { ("shelf-b", 0, 20, 150.0) };
-                        if s == 0 {
-                            arrows = super::shelf_arrows(ui, id, more);
-                        }
-                        super::h_scroll(ui, id, nudge, count, width, 10.0, |ui| {
-                            for i in 0..count {
-                                let (r, resp) = ui.allocate_exact_size(vec2(width, 150.0), egui::Sense::click());
-                                if i == 0 {
-                                    *card = r;
-                                }
-                                clicks += usize::from(resp.clicked());
-                            }
-                        });
-                        ui.add_space(50.0);
-                    }
-                    ui.add_space(2000.0);
-                });
-            });
-            out.textures_delta.clear();
-            self.cards = cards;
-            self.arrows = arrows;
-            self.clicks += clicks;
-        }
-
-        fn idle(&mut self, frames: usize) {
-            for _ in 0..frames {
-                self.frame(vec![]);
-            }
-        }
-
-        fn seen(&self) -> Seen {
-            let moved = |s: usize| self.start[s] - self.cards[s].min;
-            Seen { shelf: [moved(0).x, moved(1).x], page: moved(0).y }
-        }
-
-        /// On shelf `s`, `x` points from the window's left.
-        fn on(&self, s: usize, x: f32) -> Pos2 {
-            pos2(x, self.cards[s].center().y)
-        }
-
-        /// A drag from `from` by `by` in `steps`, let go at the end; returns what had moved
-        /// just before letting go.
-        fn drag(&mut self, how: How, from: Pos2, by: Vec2, steps: usize) -> Seen {
-            let button = match how {
-                How::Finger => PointerButton::Primary,
-                How::Mouse(b) => b,
-            };
-            let press = |pos, pressed| Event::PointerButton { pos, button, pressed, modifiers: Modifiers::NONE };
-            let finger = |phase, pos| match how {
-                How::Finger => vec![touch(phase, pos)],
-                How::Mouse(_) => vec![],
-            };
-            self.frame([finger(TouchPhase::Start, from), vec![Event::PointerMoved(from), press(from, true)]].concat());
-            let mut at = from;
-            for _ in 0..steps {
-                at += by / steps as f32;
-                self.frame([finger(TouchPhase::Move, at), vec![Event::PointerMoved(at)]].concat());
-            }
-            let seen = self.seen();
-            self.frame([vec![press(at, false)], finger(TouchPhase::End, at)].concat());
-            seen
-        }
-    }
-
-    fn touch(phase: TouchPhase, pos: Pos2) -> Event {
-        Event::Touch { device_id: TouchDeviceId(1), id: TouchId(1), phase, pos, force: None }
-    }
-
-    #[test]
-    fn swiping_up_on_the_cards_scrolls_the_page() {
-        let mut p = Page::new(true);
-        let seen = p.drag(How::Finger, p.on(0, 300.0), vec2(4.0, -150.0), 10);
-        assert!(seen.page > 100.0, "the page didn't scroll: {seen:?}");
-        assert_eq!(seen.shelf, [0.0, 0.0], "a shelf moved: {seen:?}");
-    }
-
-    #[test]
-    fn swiping_sideways_on_the_cards_scrolls_the_shelf() {
-        let mut p = Page::new(true);
-        let seen = p.drag(How::Finger, p.on(0, 400.0), vec2(-150.0, 4.0), 10);
-        assert!(seen.shelf[0] > 100.0, "the shelf didn't scroll: {seen:?}");
-        assert_eq!(seen.page, 0.0, "the page moved: {seen:?}");
-    }
-
-    #[test]
-    fn a_finger_lifted_after_swiping_up_leaves_the_shelf_and_the_page_coasts_on() {
-        let mut p = Page::new(true);
-        let held = p.drag(How::Finger, p.on(0, 400.0), vec2(-40.0, -200.0), 10);
-        p.idle(60);
-        let after = p.seen();
-        assert_eq!(after.shelf, [0.0, 0.0], "a shelf moved: {after:?}");
-        assert!(after.page > held.page + 50.0, "the page didn't coast on: {held:?} then {after:?}");
-    }
-
-    #[test]
-    fn a_finger_on_the_lower_shelf_after_the_shelves_moved_scrolls_only_it() {
-        let mut p = Page::new(true);
-        // The shelves move up the page, and a finger lands on the lower one where it is now.
-        p.above = 0.0;
-        p.idle(1);
-        let seen = p.drag(How::Finger, p.on(1, 400.0), vec2(-150.0, 0.0), 10);
-        assert_eq!(seen.shelf[0], 0.0, "the upper shelf moved: {seen:?}");
-        assert!(seen.shelf[1] > 100.0, "the lower shelf didn't scroll: {seen:?}");
-    }
-
-    #[test]
-    fn the_mouse_drags_the_shelf_sideways_even_when_it_starts_down() {
-        let mut p = Page::new(false);
-        let seen = p.drag(LEFT, p.on(1, 400.0), vec2(-150.0, 20.0), 10);
-        assert!(seen.shelf[1] > 100.0, "the shelf didn't scroll: {seen:?}");
-        assert_eq!((seen.shelf[0], seen.page), (0.0, 0.0), "something else moved: {seen:?}");
-    }
-
-    #[test]
-    fn a_wobbly_click_is_a_click_and_leaves_the_shelf() {
-        let mut p = Page::new(false);
-        p.drag(LEFT, p.on(0, 80.0), vec2(-4.0, 1.0), 2);
-        p.idle(30);
-        assert_eq!(p.clicks, 1);
-        assert_eq!(p.seen().shelf, [0.0, 0.0]);
-    }
-
-    #[test]
-    fn other_mouse_buttons_dont_drag_the_shelf() {
-        let mut p = Page::new(false);
-        for b in [PointerButton::Secondary, PointerButton::Middle] {
-            p.drag(How::Mouse(b), p.on(0, 400.0), vec2(-200.0, 0.0), 10);
-        }
-        p.idle(30);
-        assert_eq!(p.seen().shelf, [0.0, 0.0]);
-    }
-
-    #[test]
-    fn swiping_back_while_it_coasts_turns_it_around() {
-        let mut p = Page::new(true);
-        let forward = p.drag(How::Finger, p.on(0, 400.0), vec2(-250.0, 0.0), 10);
-        assert!(forward.shelf[0] > 100.0, "the shelf didn't scroll: {forward:?}");
-        let gone = p.seen().shelf[0];
-        let back = p.drag(How::Finger, p.on(0, 100.0), vec2(250.0, 0.0), 10);
-        assert!(back.shelf[0] < gone - 100.0, "the shelf didn't come back: from {gone} to {back:?}");
-    }
-
-    #[test]
-    fn a_click_that_moves_as_far_as_a_click_may_leaves_the_shelf() {
-        let mut p = Page::new(false);
-        let at = p.on(0, 300.0);
-        // Moved just before the press, too: that's not part of it.
-        p.frame(vec![Event::PointerMoved(at - vec2(50.0, 0.0))]);
-        p.drag(LEFT, at, vec2(-6.0, 0.0), 1);
-        p.idle(30);
-        assert_eq!(p.clicks, 1);
-        assert_eq!(p.seen().shelf, [0.0, 0.0]);
-    }
-
-    #[test]
-    fn a_touchpad_swipe_back_during_a_coast_takes_over() {
-        let flick = |swipe_back: bool| {
-            let mut p = Page::new(false);
-            p.drag(LEFT, p.on(0, 600.0), vec2(-200.0, 0.0), 4);
-            if swipe_back {
-                for _ in 0..5 {
-                    p.frame(vec![Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(26.0, 0.0), phase: TouchPhase::Move, modifiers: Modifiers::NONE }]);
-                }
-            }
-            p.idle(90);
-            p.seen().shelf[0]
-        };
-        let (alone, back) = (flick(false), flick(true));
-        assert!(alone - back > 100.0, "the swipe back went {}", alone - back);
-    }
-
-    #[test]
-    fn an_arrow_during_a_coast_goes_to_the_next_page() {
-        let mut p = Page::new(false);
-        p.drag(LEFT, p.on(0, 600.0), vec2(-200.0, 0.0), 4);
-        p.idle(2);
-        let from = p.seen().shelf[0];
-        p.nudge = 1;
-        p.idle(90);
-        let to = p.seen().shelf[0];
-        // Cards are 160 apart and four or five fit, so the next page is past `from`, within 800.
-        assert!(to > from && to - from <= 800.0 && to % 160.0 == 0.0, "from {from} to {to}");
-    }
-
-    #[test]
-    fn arrows_go_only_where_the_shelf_has_more_to_show() {
-        let mut p = Page::new(false);
-        assert_eq!(p.arrows, (false, true), "at the start");
-        p.nudge = 1;
-        p.idle(90);
-        assert_eq!(p.arrows, (true, true), "in the middle");
-        for _ in 0..5 {
-            p.nudge = 1;
-            p.idle(90);
-        }
-        assert_eq!(p.arrows, (true, false), "at the end");
-        // More can come in there.
-        p.more = true;
-        p.idle(1);
-        assert_eq!(p.arrows, (true, true), "at the end, with more to come");
-        // Fewer cards than fit, even left scrolled, and even with more to come.
-        p.count = 3;
-        p.idle(3);
-        assert_eq!(p.arrows, (false, false), "all on show");
-    }
-
-    #[test]
-    fn arrows_know_the_end_as_soon_as_a_click_sends_the_shelf_there() {
-        let mut p = Page::new(false);
-        p.count = 6;
-        p.idle(3);
-        assert_eq!(p.arrows, (false, true));
-        p.nudge = 1;
-        p.idle(2);
-        assert_eq!(p.arrows, (true, false), "gliding to the end");
-        p.idle(90);
-        assert_eq!(p.arrows, (true, false), "there");
-    }
-
-    #[test]
-    fn arrows_reveal_the_tail_of_a_single_clipped_card_and_return() {
-        let mut p = Page::new(false);
-        (p.count, p.card) = (1, 400.0);
-        p.idle(3);
-        assert_eq!(p.arrows, (false, false), "the card fits");
-
-        p.card = 1000.0;
-        p.idle(3);
-        assert_eq!(p.arrows, (false, true), "the card is clipped");
-        p.nudge = 1;
-        p.idle(90);
-        assert_eq!(p.arrows, (true, false), "the trailing edge is visible");
-        p.nudge = -1;
-        p.idle(90);
-        assert_eq!(p.arrows, (false, true), "back to the start");
-
-        p.drag(LEFT, p.on(0, 600.0), vec2(-40.0, 0.0), 12);
-        p.idle(90);
-        assert_eq!(p.arrows, (true, true), "dragged between the destinations");
-    }
-
-    #[test]
-    fn a_shelf_on_another_page_starts_at_its_beginning() {
-        let mut p = Page::new(false);
-        p.nudge = 1;
-        p.idle(90);
-        // Let go while it coasts, then open the next artist.
-        p.drag(LEFT, p.on(0, 600.0), vec2(-300.0, 0.0), 3);
-        let scrolled = p.seen().shelf[0];
-        assert!(scrolled > 0.0);
-        p.key = "shelf-a-next".into();
-        p.idle(90);
-        assert_eq!((p.seen().shelf[0], p.arrows), (0.0, (false, true)), "the next page's shelf");
-        // It scrolls on its own, by arrow and by drag.
-        p.nudge = 1;
-        p.idle(90);
-        assert_eq!(p.arrows, (true, true));
-        p.drag(LEFT, p.on(0, 600.0), vec2(-200.0, 0.0), 4);
-        p.idle(90);
-        assert!(p.seen().shelf[0] > 0.0);
-    }
-
-    #[test]
-    fn arrows_follow_a_drag() {
-        let mut p = Page::new(false);
-        p.drag(LEFT, p.on(0, 600.0), vec2(-200.0, 0.0), 4);
-        p.idle(90);
-        assert_eq!(p.arrows, (true, true));
-        for _ in 0..3 {
-            p.drag(LEFT, p.on(0, 100.0), vec2(600.0, 0.0), 4);
-            p.idle(90);
-        }
-        assert_eq!(p.arrows, (false, true));
-    }
-}
+mod tests;

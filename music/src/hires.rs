@@ -26,10 +26,10 @@ use crate::stream::Format;
 /// so this build's own name goes first and the release line's is what a refusal falls
 /// back to.
 pub const USER_AGENT: &str = "Bitchord-Desktop-Revived";
-const RELEASE_AGENT: &str = "BitChord/v1.9";
+pub(super) const RELEASE_AGENT: &str = "BitChord/v1.9";
 /// Set once an addon has refused our own name: it keeps the release line's agent for the
 /// rest of the session instead of being refused on every request.
-static RELEASE_LINE: AtomicBool = AtomicBool::new(false);
+pub(super) static RELEASE_LINE: AtomicBool = AtomicBool::new(false);
 
 /// The agent to ask with right now.
 pub fn agent() -> &'static str {
@@ -37,12 +37,12 @@ pub fn agent() -> &'static str {
 }
 
 /// Moves this session's requests over to the release line's agent.
-fn use_release_agent() {
+pub(super) fn use_release_agent() {
     RELEASE_LINE.store(true, Ordering::Relaxed);
 }
 
-const TIER: &str = "LOSSLESS";
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(8);
+pub(super) const TIER: &str = "LOSSLESS";
+pub(super) const REQUEST_TIMEOUT: Duration = Duration::from_secs(8);
 /// `/stream` makes the addon resolve the song with its own upstream, and a cold lookup
 /// can take a while: a TorBox-backed addon cold-caching a long FLAC spends twenty to
 /// thirty seconds before it can answer at all, and thirty-two was the worst a real one
@@ -50,27 +50,27 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(8);
 /// deadlines (the backend's `HIRES_WAIT` and `UPGRADE_WAIT`) still bound the lookup, so
 /// a slow resolve costs only the path that could afford it, rather than being cut off
 /// and the song believed not to exist.
-const STREAM_TIMEOUT: Duration = Duration::from_secs(45);
+pub(super) const STREAM_TIMEOUT: Duration = Duration::from_secs(45);
 /// A 429 is waited out, not surfaced (the Android app's back-off): `Retry-After` is
 /// honored when sent. The generated wait doubles from half a second up to the cap;
 /// the playback deadline still bounds how long a track can wait.
-const THROTTLE_BASE: Duration = Duration::from_millis(500);
-const THROTTLE_CAP: Duration = Duration::from_secs(8);
+pub(super) const THROTTLE_BASE: Duration = Duration::from_millis(500);
+pub(super) const THROTTLE_CAP: Duration = Duration::from_secs(8);
 /// How many 429s one call waits out before the addon is left alone for this track.
-const THROTTLE_WAITS: u32 = 2;
+pub(super) const THROTTLE_WAITS: u32 = 2;
 /// How long a `/stream` answer is reused before the addon is asked again — the
 /// Android app's `STREAM_TTL_MS`, well inside the hour the reference host assumes
 /// when an addon states no expiry of its own.
-const STREAM_TTL: Duration = Duration::from_secs(5 * 60);
-const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+pub(super) const STREAM_TTL: Duration = Duration::from_secs(5 * 60);
+pub(super) const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 /// How many of the search's candidates get a `/stream` call before giving up —
 /// the Android app's `STREAM_ATTEMPTS`, enough to get past a row whose quality
 /// wasn't what it claimed, without walking a whole result list at a backend
 /// that mints a session per call.
-const STREAM_TRIES: usize = 3;
+pub(super) const STREAM_TRIES: usize = 3;
 /// With Atmos on, a lossless copy already in hand waits this long for an Atmos answer
 /// before it plays; the whole race also stays inside the playback path's own budget.
-const ATMOS_GRACE: Duration = Duration::from_secs(5);
+pub(super) const ATMOS_GRACE: Duration = Duration::from_secs(5);
 /// The size given a stream whose addon and server don't say how big it is: room enough
 /// for ranged reads while the download finds the real end.
 pub const UNKNOWN_SIZE: u64 = 512 * 1024 * 1024;
@@ -201,11 +201,11 @@ pub(crate) enum Lookup {
 /// The same addon request can return a fresh media URL without running another race.
 #[derive(Clone)]
 pub struct Selection {
-    client: Arc<Client>,
-    candidate: Candidate,
-    atmos: bool,
-    revision: u64,
-    refreshed: bool,
+    pub(super) client: Arc<Client>,
+    pub(super) candidate: Candidate,
+    pub(super) atmos: bool,
+    pub(super) revision: u64,
+    pub(super) refreshed: bool,
 }
 
 impl Selection {
@@ -228,57 +228,57 @@ impl Selection {
 
 /// One addon server, with its manifest and recent searches remembered.
 pub struct Client {
-    base: String,
-    manifest: tokio::sync::Mutex<Option<Manifest>>,
-    searches: tokio::sync::Mutex<SearchCache>,
+    pub(super) base: String,
+    pub(super) manifest: tokio::sync::Mutex<Option<Manifest>>,
+    pub(super) searches: tokio::sync::Mutex<SearchCache>,
     /// When this addon may be asked again, after it said not yet (a 429's back-off or
     /// a 5xx's bad minute). Per-addon and not per-request, for the reason the Android
     /// app gives: a 429 is a statement about the server, not about the one call that
     /// happened to draw it, so a search landing on one holds back the stream lookup
     /// queued behind it too — without that, a fan-out simply re-trips the limiter
     /// with every sibling request and the addon never gets the quiet it asked for.
-    quiet_until: QuietUntil,
+    pub(super) quiet_until: QuietUntil,
     /// Recent `/stream` answers, keyed by candidate id — the same track passes this
     /// way several times over (the play, the upgrade pass, a re-open when the player
     /// asks for fresh URLs), and each re-mint is another session an addon's backend
     /// has to stand up for a link it had already handed out.
-    streams: tokio::sync::Mutex<StreamCache>,
+    pub(super) streams: tokio::sync::Mutex<StreamCache>,
 }
 
 // None represents a server delay beyond the range of the platform clock.
-type QuietUntil = tokio::sync::Mutex<Option<tokio::time::Instant>>;
+pub(super) type QuietUntil = tokio::sync::Mutex<Option<tokio::time::Instant>>;
 
-struct Manifest {
-    name: Option<String>,
-    defaults: Vec<(String, String)>,
-    quality: String,
+pub(super) struct Manifest {
+    pub(super) name: Option<String>,
+    pub(super) defaults: Vec<(String, String)>,
+    pub(super) quality: String,
     /// The addon asks for BitChord's Android-only authentication
     /// (`"bitchordAuth": true`), which a desktop client can't provide.
-    auth: bool,
+    pub(super) auth: bool,
 }
 
 #[derive(Clone)]
 pub(crate) struct Candidate {
-    id: String,
-    title: String,
-    artist: String,
-    duration: Option<u32>,
-    quality: String,
-    format: String,
-    atmos: bool,
-    stream_url: Option<String>,
+    pub(super) id: String,
+    pub(super) title: String,
+    pub(super) artist: String,
+    pub(super) duration: Option<u32>,
+    pub(super) quality: String,
+    pub(super) format: String,
+    pub(super) atmos: bool,
+    pub(super) stream_url: Option<String>,
 }
 
 /// A server's recent searches, remembering the order they arrived: a full cache sheds
 /// its oldest entries, not everything at once (a clear-all made the next burst of songs
 /// each re-ask a server that had just answered them).
 #[derive(Default)]
-struct SearchCache {
-    answers: HashMap<String, Vec<Candidate>>,
-    order: std::collections::VecDeque<String>,
+pub(super) struct SearchCache {
+    pub(super) answers: HashMap<String, Vec<Candidate>>,
+    pub(super) order: std::collections::VecDeque<String>,
 }
 
-const SEARCH_CACHE: usize = 64;
+pub(super) const SEARCH_CACHE: usize = 64;
 
 /// A server's recent `/stream` answers, fresh for `STREAM_TTL`. The answer kept is
 /// the addon's own JSON, never a decoded rendition (megabytes of PCM per entry);
@@ -286,16 +286,16 @@ const SEARCH_CACHE: usize = 64;
 /// A failure is not kept either — an addon that was briefly unable to mint a
 /// session should be asked again on the next track, not written off for the window.
 #[derive(Default)]
-struct StreamCache {
-    answers: HashMap<(String, bool), CachedAnswer>,
-    revision: u64,
-    order: std::collections::VecDeque<(String, bool)>,
+pub(super) struct StreamCache {
+    pub(super) answers: HashMap<(String, bool), CachedAnswer>,
+    pub(super) revision: u64,
+    pub(super) order: std::collections::VecDeque<(String, bool)>,
 }
 
-struct CachedAnswer {
-    json: Option<Value>,
-    revision: u64,
-    stored_at: tokio::time::Instant,
+pub(super) struct CachedAnswer {
+    pub(super) json: Option<Value>,
+    pub(super) revision: u64,
+    pub(super) stored_at: tokio::time::Instant,
 }
 
 impl StreamCache {
@@ -676,17 +676,17 @@ impl Client {
 /// nonsense string: an addon is entitled to nothing for a query nobody could match,
 /// and a probe that reliably comes back empty proves less than one that usually
 /// comes back full (BitChord's `PROBE_QUERY`).
-const PROBE_QUERY: &str = "music";
+pub(super) const PROBE_QUERY: &str = "music";
 
 /// What an addon that turned on BitChord's Android-only authentication means for a
 /// desktop listener, worded once and reused everywhere (the Test line and the
 /// playback log). BitChord addon auth checks a hardware-backed key only the official
 /// BitChord Android app can hold, so no desktop client can pass it.
-const AUTH_DESKTOP_MSG: &str = "requires BitChord Android authentication (only the official BitChord Android app can answer it)";
+pub(super) const AUTH_DESKTOP_MSG: &str = "requires BitChord Android authentication (only the official BitChord Android app can answer it)";
 
 /// One `/search`, counted. Zero is a success — an addon holding nothing for one query
 /// is answering correctly — so callers read the count, not emptiness.
-async fn probe_search(http: &reqwest::Client, base: &str, quiet_until: &QuietUntil) -> anyhow::Result<usize> {
+pub(super) async fn probe_search(http: &reqwest::Client, base: &str, quiet_until: &QuietUntil) -> anyhow::Result<usize> {
     let mut url = base_url_with(base, &["search"])?;
     url.query_pairs_mut().append_pair("q", PROBE_QUERY);
     let json = get_json(http, url.as_str(), REQUEST_TIMEOUT, quiet_until).await?;
@@ -697,7 +697,7 @@ async fn probe_search(http: &reqwest::Client, base: &str, quiet_until: &QuietUnt
 /// link like `…/quality/manifest.json?sources=tidal` normalizes to a base ending in
 /// `?sources=tidal`. Pasting the path on with `format!` would land it after the
 /// query, where no server looks for it.
-fn base_url_with(base: &str, segments: &[&str]) -> anyhow::Result<url::Url> {
+pub(super) fn base_url_with(base: &str, segments: &[&str]) -> anyhow::Result<url::Url> {
     let mut url = url::Url::parse(base)?;
     {
         let mut path = url.path_segments_mut().map_err(|_| anyhow::anyhow!("that addon address can't take paths"))?;
@@ -768,7 +768,7 @@ pub(crate) async fn find(http: &reqwest::Client, sources: &[Arc<Client>], track:
 /// beside each other for a race two of them are about to lose — an origin that
 /// proxies its own audio (rather than handing out a CDN link) exhausts under exactly
 /// that burst, and 503s for everyone until its pool recovers.
-async fn open_first(http: &reqwest::Client, client: &Arc<Client>, candidates: &[Candidate], atmos: bool, lookup: Lookup, deadline: tokio::time::Instant, found: &tokio::sync::mpsc::UnboundedSender<Stream>) {
+pub(super) async fn open_first(http: &reqwest::Client, client: &Arc<Client>, candidates: &[Candidate], atmos: bool, lookup: Lookup, deadline: tokio::time::Instant, found: &tokio::sync::mpsc::UnboundedSender<Stream>) {
     let rounds: &[bool] = if atmos { &[true, false] } else { &[false] };
     let rows: Vec<_> = rounds.iter().flat_map(|&round| candidates.iter().filter(move |c| !atmos || c.atmos == round).take(STREAM_TRIES)).collect();
     let upgrade = matches!(lookup, Lookup::Upgrade { .. });
@@ -805,7 +805,7 @@ async fn open_first(http: &reqwest::Client, client: &Arc<Client>, candidates: &[
 }
 
 /// The chain is lossless or Atmos; a lossy copy from an addon isn't better than YouTube.
-fn usable(stream: &Stream) -> bool {
+pub(super) fn usable(stream: &Stream) -> bool {
     stream.info.atmos || stream.info.lossless()
 }
 
@@ -837,14 +837,14 @@ pub fn normalize_base(raw: &str) -> String {
     }
 }
 
-fn host_of(url: &str) -> String {
+pub(super) fn host_of(url: &str) -> String {
     url::Url::parse(url).ok().and_then(|u| u.host_str().map(str::to_owned)).unwrap_or_default()
 }
 
 /// Whether the manifest turns on BitChord's addon authentication. The Android app
 /// accepts `true`, `1`, `"true"` and `"1"`; anything else (or nothing) means the
 /// addon works without it.
-fn manifest_auth(json: &Value) -> bool {
+pub(super) fn manifest_auth(json: &Value) -> bool {
     match json.get("bitchordAuth") {
         Some(Value::Bool(b)) => *b,
         Some(Value::Number(n)) => n.as_f64().is_some_and(|n| n == 1.0),
@@ -853,7 +853,7 @@ fn manifest_auth(json: &Value) -> bool {
     }
 }
 
-fn settings(value: Option<&Value>) -> (Vec<(String, String)>, String) {
+pub(super) fn settings(value: Option<&Value>) -> (Vec<(String, String)>, String) {
     let mut defaults = Vec::new();
     let mut quality = TIER.to_owned();
     let Some(list) = value.and_then(Value::as_array) else { return (defaults, quality) };
@@ -870,7 +870,7 @@ fn settings(value: Option<&Value>) -> (Vec<(String, String)>, String) {
     (defaults, quality)
 }
 
-fn query_value(v: &Value) -> Option<String> {
+pub(super) fn query_value(v: &Value) -> Option<String> {
     match v {
         Value::String(s) => Some(s.clone()).filter(|s| !s.is_empty()),
         Value::Number(n) => Some(n.to_string()),
@@ -880,7 +880,7 @@ fn query_value(v: &Value) -> Option<String> {
 }
 
 /// The option that best answers a lossless request.
-fn match_tier(options: &[String]) -> String {
+pub(super) fn match_tier(options: &[String]) -> String {
     if options.is_empty() {
         return TIER.to_owned();
     }
@@ -891,7 +891,7 @@ fn match_tier(options: &[String]) -> String {
     options.iter().find(|o| WORDS.iter().any(|w| o.to_ascii_lowercase().contains(w))).cloned().unwrap_or_else(|| options[0].clone())
 }
 
-fn candidate(v: &Value) -> Option<Candidate> {
+pub(super) fn candidate(v: &Value) -> Option<Candidate> {
     let id = v.get("id").and_then(Value::as_str).unwrap_or("").trim();
     let title = v.get("title").and_then(Value::as_str).unwrap_or("").trim();
     if id.is_empty() || title.is_empty() {
@@ -909,7 +909,7 @@ fn candidate(v: &Value) -> Option<Candidate> {
     })
 }
 
-fn seconds(v: &Value) -> Option<u32> {
+pub(super) fn seconds(v: &Value) -> Option<u32> {
     if let Some(n) = v.as_f64() {
         return (n > 0.0).then_some(n as u32);
     }
@@ -922,7 +922,7 @@ fn seconds(v: &Value) -> Option<u32> {
     text.parse::<f64>().ok().filter(|n| *n > 0.0).map(|n| n as u32)
 }
 
-fn json_size(v: &Value) -> u64 {
+pub(super) fn json_size(v: &Value) -> u64 {
     for key in ["fileSize", "filesize", "size", "contentLength", "content_length", "length", "bytes"] {
         if let Some(n) = v.get(key) {
             if let Some(u) = n.as_u64().filter(|u| *u > 0) {
@@ -940,12 +940,12 @@ fn json_size(v: &Value) -> u64 {
 }
 
 /// A row or stream that says it's Dolby Atmos, under any of the names addons use for it.
-fn json_is_atmos(v: &Value) -> bool {
+pub(super) fn json_is_atmos(v: &Value) -> bool {
     const KEYS: [&str; 7] = ["audioMode", "audioModes", "quality", "streamQuality", "audioQuality", "format", "codec"];
     KEYS.iter().any(|key| v.get(*key).is_some_and(value_is_atmos))
 }
 
-fn value_is_atmos(v: &Value) -> bool {
+pub(super) fn value_is_atmos(v: &Value) -> bool {
     match v {
         Value::String(s) => {
             let s = s.to_ascii_lowercase();
@@ -956,7 +956,7 @@ fn value_is_atmos(v: &Value) -> bool {
     }
 }
 
-fn encrypted(v: &Value) -> bool {
+pub(super) fn encrypted(v: &Value) -> bool {
     match v.get("encrypted") {
         Some(Value::Bool(b)) => *b,
         Some(Value::String(s)) => {
@@ -968,16 +968,16 @@ fn encrypted(v: &Value) -> bool {
     }
 }
 
-fn is_manifest(transport: &str) -> bool {
+pub(super) fn is_manifest(transport: &str) -> bool {
     matches!(transport.trim().to_ascii_lowercase().as_str(), "hls" | "m3u8" | "dash" | "mpd" | "application/x-mpegurl" | "application/vnd.apple.mpegurl" | "application/dash+xml")
 }
 
-fn playable_url(url: &str) -> bool {
+pub(super) fn playable_url(url: &str) -> bool {
     url::Url::parse(url).is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.host_str().is_some_and(|h| !h.is_empty()))
 }
 
 /// The container/codec rodio will be handed.
-fn format_of(codec: &str, container: &str, mime: &str, url: &str, label: &str) -> Option<Format> {
+pub(super) fn format_of(codec: &str, container: &str, mime: &str, url: &str, label: &str) -> Option<Format> {
     let codec = codec.to_ascii_lowercase();
     let container = container.to_ascii_lowercase();
     let mime = mime.to_ascii_lowercase();
@@ -1017,7 +1017,7 @@ fn format_of(codec: &str, container: &str, mime: &str, url: &str, label: &str) -
     None
 }
 
-fn codec_name(codec: &str, format: &Format) -> String {
+pub(super) fn codec_name(codec: &str, format: &Format) -> String {
     let codec = codec.trim();
     if !codec.is_empty() {
         return codec.to_ascii_uppercase();
@@ -1037,13 +1037,13 @@ fn codec_name(codec: &str, format: &Format) -> String {
     .to_owned()
 }
 
-fn has_lossless_word(text: &str) -> bool {
+pub(super) fn has_lossless_word(text: &str) -> bool {
     let text = text.to_ascii_lowercase();
     ["lossless", "flac", "hifi", "hi-res", "hires", "master", "24bit", "24-bit"].iter().any(|w| text.contains(w))
 }
 
 /// The number just before `unit` in free text (`24-bit`, `96 kHz`, `1411kbps`).
-fn number_before(text: &str, unit: &str) -> Option<f64> {
+pub(super) fn number_before(text: &str, unit: &str) -> Option<f64> {
     let lower = text.to_ascii_lowercase();
     let mut from = 0;
     while let Some(found) = lower[from..].find(unit) {
@@ -1073,13 +1073,13 @@ fn number_before(text: &str, unit: &str) -> Option<f64> {
 
 // ── Matching ─────────────────────────────────────────────────────────────
 
-fn rank(mut candidates: Vec<Candidate>, title: &str, artist: &str, duration: Option<u32>, prefer_atmos: bool) -> Vec<Candidate> {
+pub(super) fn rank(mut candidates: Vec<Candidate>, title: &str, artist: &str, duration: Option<u32>, prefer_atmos: bool) -> Vec<Candidate> {
     let mut scored: Vec<(Candidate, i32)> = candidates.drain(..).filter_map(|c| score(&c, title, artist, duration, prefer_atmos).map(|s| (c, s))).collect();
     scored.sort_by(|a, b| b.1.cmp(&a.1));
     scored.into_iter().map(|(c, _)| c).collect()
 }
 
-fn score(candidate: &Candidate, title: &str, artist: &str, duration: Option<u32>, prefer_atmos: bool) -> Option<i32> {
+pub(super) fn score(candidate: &Candidate, title: &str, artist: &str, duration: Option<u32>, prefer_atmos: bool) -> Option<i32> {
     let wanted = title_parts(title, artist);
     let got = title_parts(&candidate.title, &candidate.artist);
     if wanted.0.is_empty() || wanted.0 != got.0 || wanted.1 != got.1 {
@@ -1110,7 +1110,7 @@ fn score(candidate: &Candidate, title: &str, artist: &str, duration: Option<u32>
 }
 
 /// The title with the packaging taken off, version markers kept.
-fn searchable_title(title: &str, artist: &str) -> String {
+pub(super) fn searchable_title(title: &str, artist: &str) -> String {
     let (words, versions) = title_parts(title, artist);
     let mut out = words;
     for version in versions {
@@ -1120,14 +1120,14 @@ fn searchable_title(title: &str, artist: &str) -> String {
     out.trim().to_owned()
 }
 
-fn primary_artist(artist: &str) -> String {
+pub(super) fn primary_artist(artist: &str) -> String {
     artist.to_ascii_lowercase().split([',', '&', '/', ';', '·', '|']).next().unwrap_or("").trim().to_owned()
 }
 
-type TitleParts = (String, Vec<String>);
+pub(super) type TitleParts = (String, Vec<String>);
 
 /// A title split into its core words and its version markers.
-fn title_parts(raw: &str, artist: &str) -> TitleParts {
+pub(super) fn title_parts(raw: &str, artist: &str) -> TitleParts {
     let mut versions = BTreeSet::new();
     let mut text = raw.to_ascii_lowercase().replace('&', " and ");
     for _ in 0..3 {
@@ -1165,13 +1165,13 @@ fn title_parts(raw: &str, artist: &str) -> TitleParts {
     (words.join(" "), versions.into_iter().collect())
 }
 
-fn bracket_span(text: &str) -> Option<(usize, usize)> {
+pub(super) fn bracket_span(text: &str) -> Option<(usize, usize)> {
     let open = text.find(['(', '['])?;
     let close = text[open..].find([')', ']'])? + open;
     Some((open, close))
 }
 
-fn classify(segment: &str, versions: &mut BTreeSet<String>) {
+pub(super) fn classify(segment: &str, versions: &mut BTreeSet<String>) {
     let words: Vec<String> = segment.split([' ', '.', '·']).map(clean).filter(|w| !w.is_empty()).collect();
     if words.is_empty() {
         return;
@@ -1187,7 +1187,7 @@ fn classify(segment: &str, versions: &mut BTreeSet<String>) {
     }
 }
 
-fn is_artist_name(text: &str, artist: &str) -> bool {
+pub(super) fn is_artist_name(text: &str, artist: &str) -> bool {
     if artist.is_empty() {
         return false;
     }
@@ -1199,7 +1199,7 @@ fn is_artist_name(text: &str, artist: &str) -> bool {
     words.iter().all(|w| credited.contains(w))
 }
 
-fn artist_names(value: &str) -> Vec<Vec<String>> {
+pub(super) fn artist_names(value: &str) -> Vec<Vec<String>> {
     let normalized = value.to_ascii_lowercase().trim().to_owned();
     if normalized.is_empty() || matches!(normalized.as_str(), "unknown" | "unknown artist" | "unknown artist(s)") {
         return Vec::new();
@@ -1219,7 +1219,7 @@ fn artist_names(value: &str) -> Vec<Vec<String>> {
         .collect()
 }
 
-fn same_artist(first: &[String], second: &[String]) -> bool {
+pub(super) fn same_artist(first: &[String], second: &[String]) -> bool {
     if contains_words(first, second) || contains_words(second, first) {
         return true;
     }
@@ -1228,7 +1228,7 @@ fn same_artist(first: &[String], second: &[String]) -> bool {
     ordered_subset(first, second) || ordered_subset(second, first)
 }
 
-fn ordered_subset(shorter: &[String], longer: &[String]) -> bool {
+pub(super) fn ordered_subset(shorter: &[String], longer: &[String]) -> bool {
     if shorter.is_empty() || shorter.len() >= longer.len() {
         return false;
     }
@@ -1240,15 +1240,15 @@ fn ordered_subset(shorter: &[String], longer: &[String]) -> bool {
     true
 }
 
-fn contains_words(outer: &[String], inner: &[String]) -> bool {
+pub(super) fn contains_words(outer: &[String], inner: &[String]) -> bool {
     !inner.is_empty() && inner.len() <= outer.len() && (0..=outer.len() - inner.len()).any(|start| outer[start..start + inner.len()] == *inner)
 }
 
-fn clean(word: &str) -> String {
+pub(super) fn clean(word: &str) -> String {
     word.chars().filter(|c| c.is_ascii_alphanumeric()).collect()
 }
 
-const VERSION_WORDS: &[&str] = &[
+pub(super) const VERSION_WORDS: &[&str] = &[
     "remix", "remixes", "rmx", "refix", "flip", "bootleg", "mashup", "medley", "live", "concert", "unplugged", "acoustic", "instrumental", "karaoke", "vocals", "vocal",
     "acapella", "acappella", "backing", "stems", "stem", "cover", "demo", "reprise", "remake", "rework", "extended", "edit", "version", "mix", "dub", "vip", "session",
     "sessions", "reverb", "nightcore", "lofi", "orchestral", "symphonic", "part", "pt", "chapter",
@@ -1256,7 +1256,7 @@ const VERSION_WORDS: &[&str] = &[
 
 // ── HTTP ─────────────────────────────────────────────────────────────────
 
-async fn wait_for_quiet(quiet_until: &QuietUntil) -> anyhow::Result<()> {
+pub(super) async fn wait_for_quiet(quiet_until: &QuietUntil) -> anyhow::Result<()> {
     loop {
         // A sibling request may extend the quiet period while this one sleeps.
         let until = *quiet_until.lock().await;
@@ -1268,7 +1268,7 @@ async fn wait_for_quiet(quiet_until: &QuietUntil) -> anyhow::Result<()> {
     }
 }
 
-async fn get_json(http: &reqwest::Client, url: &str, timeout: Duration, quiet_until: &QuietUntil) -> anyhow::Result<Value> {
+pub(super) async fn get_json(http: &reqwest::Client, url: &str, timeout: Duration, quiet_until: &QuietUntil) -> anyhow::Result<Value> {
     // A 429 is waited out rather than surfaced, for the Android app's reason: the
     // callers above this read a failure as "this addon has nothing", which is a
     // different and wrong conclusion from "this addon is busy". The wait lands in
@@ -1348,7 +1348,7 @@ async fn get_json(http: &reqwest::Client, url: &str, timeout: Duration, quiet_un
 
 /// Addon links carry a token: a request failure names its kind, never the URL the
 /// reqwest error would print.
-fn addon_err(e: reqwest::Error) -> anyhow::Error {
+pub(super) fn addon_err(e: reqwest::Error) -> anyhow::Error {
     if e.is_timeout() {
         anyhow::anyhow!("the addon timed out")
     } else if e.is_connect() {
@@ -1363,7 +1363,7 @@ fn addon_err(e: reqwest::Error) -> anyhow::Error {
 /// are worth another try, and the probe says Unreachable rather than Rejected, so
 /// a transient outage is not painted as a configuration error (the Android app's
 /// AddonUnavailable, rendered separately for the same reason).
-fn transport_failure(error: &anyhow::Error) -> bool {
+pub(super) fn transport_failure(error: &anyhow::Error) -> bool {
     if let Some(auth) = error.downcast_ref::<AuthError>() {
         return auth.status.is_server_error();
     }
@@ -1371,7 +1371,7 @@ fn transport_failure(error: &anyhow::Error) -> bool {
     reason.contains("timed out") || reason.contains("didn't connect") || reason.contains("request failed") || reason.contains("bad minute")
 }
 
-fn retry_after(value: &str, now: std::time::SystemTime) -> Option<Duration> {
+pub(super) fn retry_after(value: &str, now: std::time::SystemTime) -> Option<Duration> {
     let value = value.trim();
     if let Ok(seconds) = value.parse::<u64>() {
         return Some(Duration::from_secs(seconds));
@@ -1381,9 +1381,9 @@ fn retry_after(value: &str, now: std::time::SystemTime) -> Option<Duration> {
 }
 
 #[derive(Debug)]
-struct AuthError {
-    status: reqwest::StatusCode,
-    message: String,
+pub(super) struct AuthError {
+    pub(super) status: reqwest::StatusCode,
+    pub(super) message: String,
 }
 
 impl std::fmt::Display for AuthError {
@@ -1395,7 +1395,7 @@ impl std::fmt::Display for AuthError {
 impl std::error::Error for AuthError {}
 
 /// The reason a `401 {"error":"bitchord_auth",…}` answer gave, for the log line.
-fn auth_answer(body: &str) -> Option<String> {
+pub(super) fn auth_answer(body: &str) -> Option<String> {
     let json: Value = serde_json::from_str(body).ok()?;
     if json.get("error").and_then(Value::as_str) != Some("bitchord_auth") {
         return None;
@@ -1410,14 +1410,14 @@ fn auth_answer(body: &str) -> Option<String> {
 
 /// The sign-in address a guarded addon points at ("login":"/auth/discord/login"),
 /// resolved against the request that was refused.
-fn login_url(request: &str, body: &str) -> Option<String> {
+pub(super) fn login_url(request: &str, body: &str) -> Option<String> {
     let json: Value = serde_json::from_str(body).ok()?;
     let login = json.get("login").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty())?;
     url::Url::parse(request).ok()?.join(login).ok().map(String::from)
 }
 
 /// How many bytes the stream holds, from a HEAD or a one-byte range request.
-async fn content_size(http: &reqwest::Client, url: &str) -> Option<u64> {
+pub(super) async fn content_size(http: &reqwest::Client, url: &str) -> Option<u64> {
     if let Ok(response) = http.head(url).timeout(PROBE_TIMEOUT).header("User-Agent", agent()).send().await
         && response.status().is_success()
         && let Some(size) = response.content_length().filter(|n| *n > 0)
@@ -1433,651 +1433,6 @@ async fn content_size(http: &reqwest::Client, url: &str) -> Option<u64> {
     response.content_length().filter(|n| *n > 0)
 }
 
+
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-
-    async fn serve<F, R>(respond: F) -> (String, tokio::task::JoinHandle<()>)
-    where
-        F: Fn(String, &str) -> R + Send + 'static,
-        R: Future<Output = (u16, String)> + Send + 'static,
-    {
-        serve_with_headers(move |path, origin| {
-            let response = respond(path, origin);
-            async move {
-                let (status, body) = response.await;
-                (status, "", body)
-            }
-        }).await
-    }
-
-    async fn serve_with_headers<F, R>(respond: F) -> (String, tokio::task::JoinHandle<()>)
-    where
-        F: Fn(String, &str) -> R + Send + 'static,
-        R: Future<Output = (u16, &'static str, String)> + Send + 'static,
-    {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let base = format!("http://{}", listener.local_addr().unwrap());
-        let origin = base.clone();
-        let server = tokio::spawn(async move {
-            while let Ok((mut socket, _)) = listener.accept().await {
-                let mut reader = BufReader::new(&mut socket);
-                let mut request = String::new();
-                if reader.read_line(&mut request).await.unwrap_or(0) == 0 {
-                    continue;
-                }
-                let mut header = String::new();
-                while reader.read_line(&mut header).await.unwrap() > 0 && header != "\r\n" {
-                    header.clear();
-                }
-                let head = request.starts_with("HEAD ");
-                let path = request.split_whitespace().nth(1).unwrap().split('?').next().unwrap().to_owned();
-                let response = respond(path, &origin);
-                tokio::spawn(async move {
-                    let (status, headers, body) = response.await;
-                    let response = format!("HTTP/1.1 {status} Test\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), if head { "" } else { &body });
-                    let _ = socket.write_all(response.as_bytes()).await;
-                });
-            }
-        });
-        (base, server)
-    }
-
-    #[tokio::test]
-    async fn manifest_rendition_is_deferred_unless_needed_for_startup() {
-        let (media_hit, mut media_requests) = tokio::sync::mpsc::unbounded_channel();
-        let (media, media_server) = serve(move |_, _| {
-            media_hit.send(()).unwrap();
-            std::future::pending()
-        }).await;
-        let (base, server) = serve(move |path, _| {
-            let response = match path.as_str() {
-                "/manifest.json" => r#"{"id":"test"}"#.to_owned(),
-                "/search" => r#"{"tracks":[{"id":"song","title":"Test Song","artist":"Test Artist"}]}"#.to_owned(),
-                "/stream/song" => serde_json::json!({"url":format!("{media}/test.mpd"),"format":"dash"}).to_string(),
-                _ => panic!("unexpected addon request: {path}"),
-            };
-            std::future::ready((200, response))
-        }).await;
-        let client = Arc::new(Client::new(&base).unwrap());
-        let track = crate::model::Track {
-            title: "Test Song".into(),
-            artists: vec![crate::model::Link { name: "Test Artist".into(), id: None }],
-            ..Default::default()
-        };
-        let http = reqwest::Client::builder().no_proxy().build().unwrap();
-        for lookup in [Lookup::Prefetch, Lookup::Playback] {
-            let deadline = tokio::time::Instant::now() + Duration::from_secs(1);
-            assert!(find(&http, std::slice::from_ref(&client), &track, false, deadline, lookup).await.is_none());
-            assert!(media_requests.try_recv().is_err());
-        }
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(1);
-        let lookup = find(&http, std::slice::from_ref(&client), &track, false, deadline, Lookup::Startup);
-        let (stream, requested) = tokio::time::timeout(Duration::from_secs(3), async {
-            tokio::join!(lookup, media_requests.recv())
-        }).await.unwrap();
-        assert_eq!(requested, Some(()));
-        assert!(stream.is_none(), "the rendition never answers");
-        server.abort();
-        media_server.abort();
-    }
-
-    #[tokio::test]
-    async fn probe_distinguishes_search_outages_from_rejection() {
-        let (base, server) = serve(|path, _| std::future::ready(match path.as_str() {
-            "/offline/manifest.json" | "/auth/manifest.json" | "/verifier/manifest.json" | "/login/manifest.json" | "/login-outage/manifest.json" => (200, r#"{"id":"test"}"#.to_owned()),
-            "/absent/manifest.json" | "/search-only/manifest.json" => (404, String::new()),
-            "/offline/search" | "/absent/search" => (503, String::new()),
-            "/login/search" => (401, r#"{"login":"/sign-in"}"#.to_owned()),
-            "/login-outage/search" => (503, r#"{"login":"/sign-in"}"#.to_owned()),
-            "/search-only/search" => (200, r#"{"tracks":[{}]}"#.to_owned()),
-            "/auth/search" | "/locked/manifest.json" => (401, r#"{"error":"bitchord_auth","code":"expired"}"#.to_owned()),
-            "/verifier/search" | "/verifier-manifest/manifest.json" => (503, r#"{"error":"bitchord_auth","code":"unavailable"}"#.to_owned()),
-            _ => panic!("unexpected addon request: {path}"),
-        })).await;
-        let http = reqwest::Client::builder().no_proxy().build().unwrap();
-        for path in ["offline", "absent"] {
-            assert!(matches!(Client::new(&format!("{base}/{path}")).unwrap().probe(&http).await, Health::Unreachable(reason) if reason.contains("HTTP 503")));
-        }
-        assert!(matches!(Client::new(&format!("{base}/search-only")).unwrap().probe(&http).await, Health::Ok(reason) if reason.contains("1 result")));
-        for path in ["auth", "locked"] {
-            assert!(matches!(Client::new(&format!("{base}/{path}")).unwrap().probe(&http).await, Health::Rejected(reason) if reason.contains("HTTP 401") && reason.contains("proof went stale")));
-        }
-        for path in ["verifier", "verifier-manifest"] {
-            assert!(matches!(Client::new(&format!("{base}/{path}")).unwrap().probe(&http).await, Health::Unreachable(reason) if reason.contains("HTTP 503") && reason.contains("verifier couldn't load")));
-        }
-        assert!(matches!(Client::new(&format!("{base}/login")).unwrap().probe(&http).await, Health::Rejected(reason) if reason.contains("sign-in link")));
-        assert!(matches!(Client::new(&format!("{base}/login-outage")).unwrap().probe(&http).await, Health::Unreachable(reason) if reason.contains("HTTP 503")));
-        server.abort();
-    }
-
-    #[tokio::test]
-    async fn retry_after_outlasts_the_playback_deadline() {
-        let (base, server) = serve_with_headers(|_, _| std::future::ready((429, "Retry-After: 60\r\n", String::new()))).await;
-        let http = reqwest::Client::builder().no_proxy().build().unwrap();
-        let started = tokio::time::Instant::now();
-        let quiet = tokio::sync::Mutex::new(Some(started));
-        // Cancellation of the request must leave its server-supplied delay intact.
-        assert!(tokio::time::timeout(Duration::from_secs(1), get_json(&http, &base, REQUEST_TIMEOUT, &quiet)).await.is_err());
-        assert!(quiet.lock().await.unwrap() >= started + Duration::from_secs(60));
-        server.abort();
-    }
-
-    #[tokio::test]
-    async fn atmos_lookup_keeps_lossless_when_the_next_row_stalls() {
-        let (asked, mut requests) = tokio::sync::mpsc::unbounded_channel();
-        let (base, server) = serve(move |path, _| {
-            let asked = asked.clone();
-            async move {
-                let body = match path.as_str() {
-                    "/manifest.json" => r#"{"id":"test"}"#,
-                    "/search" => r#"{"tracks":[{"id":"first","title":"Test Song","artist":"Test Artist"},{"id":"slow","title":"Test Song","artist":"Test Artist"}]}"#,
-                    "/stream/first" => r#"{"url":"https://example.invalid/first.flac","format":"flac","size":100}"#,
-                    "/stream/slow" => {
-                        asked.send(()).unwrap();
-                        return std::future::pending().await;
-                    }
-                    _ => panic!("unexpected addon request: {path}"),
-                };
-                (200, body.to_owned())
-            }
-        }).await;
-        let client = Arc::new(Client::new(&base).unwrap());
-        let track = crate::model::Track {
-            title: "Test Song".into(),
-            artists: vec![crate::model::Link { name: "Test Artist".into(), id: None }],
-            ..Default::default()
-        };
-        let http = reqwest::Client::builder().no_proxy().build().unwrap();
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(1);
-        let stream = find(&http, &[client], &track, true, deadline, Lookup::Playback).await.unwrap();
-        assert_eq!(stream.url, "https://example.invalid/first.flac");
-        assert!(requests.try_recv().is_ok());
-        server.abort();
-    }
-
-    #[test]
-    fn retry_after_accepts_http_dates_and_delta_seconds() {
-        let now = std::time::UNIX_EPOCH + Duration::from_secs(784111777);
-        let date = httpdate::fmt_http_date(now + Duration::from_secs(60));
-        assert_eq!(retry_after(&date, now), Some(Duration::from_secs(60)));
-        assert_eq!(retry_after(&date, now + Duration::from_secs(61)), Some(Duration::ZERO));
-        assert_eq!(retry_after("60", now), Some(Duration::from_secs(60)));
-        assert_eq!(retry_after("invalid", now), None);
-    }
-
-    #[tokio::test]
-    async fn stalled_first_row_leaves_time_to_compare_later_upgrade_rows() {
-        let (base, server) = serve(|path, _| async move {
-            let body = match path.as_str() {
-                "/manifest.json" => r#"{"id":"test"}"#,
-                "/stream/slow" => return std::future::pending().await,
-                "/stream/cd" => r#"{"url":"https://example.invalid/cd.flac","size":100,"bitDepth":16}"#,
-                "/stream/hires" => r#"{"url":"https://example.invalid/hires.flac","size":100,"bitDepth":24}"#,
-                _ => panic!("unexpected addon request: {path}"),
-            };
-            (200, body.to_owned())
-        }).await;
-        let client = Arc::new(Client::new(&base).unwrap());
-        let rows = ["slow", "cd", "hires"].map(|id| candidate(&serde_json::json!({"id":id,"title":"Test Song"})).unwrap());
-        let http = reqwest::Client::builder().no_proxy().build().unwrap();
-        for atmos in [false, true] {
-            let (send, mut answers) = tokio::sync::mpsc::unbounded_channel();
-            let deadline = tokio::time::Instant::now() + Duration::from_secs(1);
-            tokio::time::timeout_at(deadline, open_first(&http, &client, &rows, atmos, Lookup::Upgrade { fresh: true }, deadline, &send)).await.unwrap();
-            assert_eq!(answers.try_recv().unwrap().info.rung(), 1);
-            assert_eq!(answers.try_recv().unwrap().info.rung(), 2);
-            assert!(answers.try_recv().is_err());
-        }
-        server.abort();
-    }
-
-    #[tokio::test]
-    async fn quiet_period_extensions_do_not_spend_the_first_rows_request_budget() {
-        let (sent, mut requests) = tokio::sync::mpsc::unbounded_channel();
-        let (base, server) = serve(move |path, _| std::future::ready(match path.as_str() {
-            "/manifest.json" => (200, r#"{"id":"test"}"#.to_owned()),
-            "/stream/first" => {
-                sent.send(tokio::time::Instant::now()).unwrap();
-                (200, r#"{"url":"https://example.invalid/first.flac","size":100}"#.to_owned())
-            }
-            "/stream/second" | "/stream/third" => (404, String::new()),
-            _ => panic!("unexpected addon request: {path}"),
-        })).await;
-        let client = Arc::new(Client::new(&base).unwrap());
-        let http = reqwest::Client::builder().no_proxy().build().unwrap();
-        client.manifest(&http).await.unwrap();
-        let rows = ["first", "second", "third"].map(|id| candidate(&serde_json::json!({"id":id,"title":"Test Song"})).unwrap());
-        let now = tokio::time::Instant::now();
-        *client.quiet_until.lock().await = Some(now + Duration::from_millis(150));
-        let deadline = now + Duration::from_secs(1);
-        let (send, mut answers) = tokio::sync::mpsc::unbounded_channel();
-        let find = open_first(&http, &client, &rows, false, Lookup::Playback, deadline, &send);
-        tokio::pin!(find);
-        tokio::select! {
-            biased;
-            _ = &mut find => panic!("lookup finished during the quiet period"),
-            _ = std::future::ready(()) => {}
-        }
-        let extended = now + Duration::from_millis(500);
-        *client.quiet_until.lock().await = Some(extended);
-        tokio::time::timeout_at(deadline, find).await.unwrap();
-        assert_eq!(answers.try_recv().unwrap().url, "https://example.invalid/first.flac");
-        assert!(requests.try_recv().unwrap() >= extended);
-        server.abort();
-    }
-
-    #[tokio::test]
-    async fn download_completion_survives_probe_and_whole_file_failures() {
-        use std::sync::atomic::AtomicUsize;
-        use crate::stream::{self, Media, Ranging, Refresh, Shared};
-
-        let whole = AtomicUsize::new(0);
-        let (started, mut starts) = tokio::sync::mpsc::unbounded_channel();
-        let (base, server) = serve(move |path, _| {
-            let response = match path.as_str() {
-                "/reject" => Some((403, String::new())),
-                "/whole" if whole.fetch_add(1, Ordering::Relaxed) == 0 => Some((200, "data".to_owned())),
-                "/whole" => Some((500, String::new())),
-                "/stall" => {
-                    started.send(()).unwrap();
-                    None
-                }
-                _ => panic!("unexpected media request: {path}"),
-            };
-            async move {
-                match response {
-                    Some(value) => value,
-                    None => std::future::pending().await,
-                }
-            }
-        }).await;
-        let http = reqwest::Client::builder().no_proxy().build().unwrap();
-        for path in ["reject", "whole", "stall"] {
-            let shared = Shared::new(4, 0, None, Format::Opus, None, false);
-            let refresh = Refresh { once: true, callback: Arc::new(|| Box::pin(async { anyhow::bail!("no fresh URL") })) };
-            let task = tokio::spawn(stream::download(http.clone(), Media::File(format!("{base}/{path}")), agent().to_owned(), shared.clone(), Some(refresh), Ranging::Header));
-            if path == "stall" {
-                tokio::time::timeout(Duration::from_secs(1), starts.recv()).await.unwrap().unwrap();
-                shared.cancel();
-                task.abort();
-                assert!(task.await.unwrap_err().is_cancelled());
-            } else {
-                task.await.unwrap();
-                assert!(shared.error().is_some());
-            }
-            tokio::time::timeout(Duration::from_millis(250), shared.finished()).await.expect(path);
-        }
-        server.abort();
-    }
-
-    #[tokio::test]
-    async fn cached_url_rejection_refreshes_once_on_whole_download() {
-        use std::sync::atomic::AtomicUsize;
-        use crate::stream::{self, Media, Ranging, Refresh, Shared};
-
-        let mints = Arc::new(AtomicUsize::new(0));
-        let old_requests = Arc::new(AtomicUsize::new(0));
-        let (base, server) = serve({
-            let (mints, old_requests) = (mints.clone(), old_requests.clone());
-            move |path, origin| {
-                std::future::ready(match path.as_str() {
-                    "/manifest.json" => (200, r#"{"id":"test"}"#.to_owned()),
-                    "/stream/song" => {
-                        let url = match mints.fetch_add(1, Ordering::SeqCst) {
-                            0 => return std::future::ready((404, String::new())),
-                            1 => format!("{origin}/old.flac"),
-                            _ => format!("{origin}/fresh.flac"),
-                        };
-                        (200, serde_json::json!({"url":url,"size":4}).to_string())
-                    }
-                    "/old.flac" if old_requests.fetch_add(1, Ordering::SeqCst) > 0 => (403, String::new()),
-                    "/old.flac" | "/fresh.flac" => (200, "data".to_owned()),
-                    _ => panic!("unexpected addon request: {path}"),
-                })
-            }
-        }).await;
-        let client = Arc::new(Client::new(&base).unwrap());
-        let row = candidate(&serde_json::json!({"id":"song","title":"Test Song"})).unwrap();
-        let http = reqwest::Client::builder().no_proxy().build().unwrap();
-        assert!(client.open(&http, &row, false, Lookup::Playback).await.unwrap().is_none());
-        let first = client.open(&http, &row, false, Lookup::Playback).await.unwrap().unwrap();
-        let cached = client.open(&http, &row, false, Lookup::Playback).await.unwrap().unwrap();
-        assert_eq!(first.url, cached.url);
-        assert_eq!(mints.load(Ordering::SeqCst), 2);
-        let shared = Shared::new(cached.size, 0, None, cached.format, None, false);
-        let refresh = Refresh { once: true, callback: Arc::new({
-            let http = http.clone();
-            move || {
-                let (selection, http) = (cached.selection.clone(), http.clone());
-                Box::pin(async move { Ok(Media::File(selection.refresh(&http).await?.url)) })
-            }
-        }) };
-        stream::download(http, Media::File(cached.url), agent().to_owned(), shared.clone(), Some(refresh), Ranging::Header).await;
-        assert!(shared.is_complete(), "{:?}", shared.error());
-        assert_eq!(old_requests.load(Ordering::SeqCst), 2);
-        assert_eq!(mints.load(Ordering::SeqCst), 3);
-        assert!(client.streams.lock().await.get(&("song".into(), false)).is_none());
-        server.abort();
-    }
-
-    #[test]
-    fn late_cache_updates_and_invalidations_cannot_replace_a_newer_answer() {
-        let key = ("song".to_owned(), false);
-        let mut cache = StreamCache::default();
-        cache.insert(key.clone(), Value::from("new"), 2);
-        cache.insert(key.clone(), Value::from("old"), 1);
-        cache.invalidate(&key, 1);
-        assert_eq!(cache.get(&key), Some((Value::from("new"), 2)));
-        cache.invalidate(&key, 2);
-        cache.insert(key.clone(), Value::from("old"), 1);
-        assert!(cache.get(&key).is_none());
-    }
-
-    #[tokio::test]
-    async fn exhausted_retries_still_hold_back_the_next_request() {
-        let (sent, mut requests) = tokio::sync::mpsc::unbounded_channel();
-        let (base, server) = serve(move |path, _| {
-            sent.send(tokio::time::Instant::now()).unwrap();
-            std::future::ready(if path == "/busy" { (429, String::new()) } else { (200, "{}".to_owned()) })
-        }).await;
-        let http = reqwest::Client::builder().no_proxy().build().unwrap();
-        let quiet = tokio::sync::Mutex::new(Some(tokio::time::Instant::now()));
-        let err = get_json(&http, &format!("{base}/busy"), REQUEST_TIMEOUT, &quiet).await.unwrap_err();
-        assert_eq!(err.to_string(), "HTTP 429");
-        assert_eq!(requests.len(), 3);
-        for _ in 0..3 {
-            requests.try_recv().unwrap();
-        }
-        let old = quiet.lock().await.unwrap();
-        assert!(old > tokio::time::Instant::now());
-        let url = format!("{base}/next");
-        let next = get_json(&http, &url, REQUEST_TIMEOUT, &quiet);
-        tokio::pin!(next);
-        tokio::select! {
-            biased;
-            _ = &mut next => panic!("request completed during the quiet period"),
-            _ = std::future::ready(()) => {}
-        }
-        // Model the deadline extension a sibling response records during the wait.
-        let extended = old + Duration::from_millis(250);
-        *quiet.lock().await = Some(extended);
-        next.await.unwrap();
-        assert!(requests.try_recv().unwrap() >= extended);
-        server.abort();
-    }
-
-    #[tokio::test]
-    async fn addon_upgrade_chooses_a_later_finer_copy_and_refreshes_it() {
-        let (release_fine, fine_ready) = tokio::sync::watch::channel(0);
-        let (base, server) = serve(move |path, origin| {
-            let direct = format!("{origin}/fast.flac");
-            let mut fine_ready = fine_ready.clone();
-            async move {
-                let body = match path.as_str() {
-                    "/fast/manifest.json" | "/fine/manifest.json" => r#"{"id":"test"}"#,
-                    "/fast/search" => return (200, serde_json::json!({"tracks":[{"id":"song","title":"Test Song","artist":"Test Artist","streamURL":direct}]}).to_string()),
-                    "/fast.flac" => "test audio",
-                    "/fine/search" => r#"{"tracks":[{"id":"song","title":"Test Song","artist":"Test Artist"}]}"#,
-                    "/fast/stream/song" => return (404, String::new()),
-                    "/fine/stream/song" => {
-                        let stage = *fine_ready.wait_for(|stage| *stage > 0).await.unwrap();
-                        tokio::time::sleep(Duration::from_millis(150)).await;
-                        match stage {
-                            1 => r#"{"url":"https://example.invalid/fine.flac","format":"flac","size":200,"bitDepth":24}"#,
-                            2 => r#"{"url":"https://example.invalid/fine.flac?refreshed","format":"flac","size":200,"bitDepth":24}"#,
-                            _ => r#"{"url":"https://example.invalid/atmos.m4a","format":"m4a","size":300,"audioMode":"Atmos"}"#,
-                        }
-                    }
-                    _ => panic!("unexpected addon request: {path}"),
-                };
-                (200, body.to_owned())
-            }
-        }).await;
-        let addons = ["fast", "fine"].map(|name| Arc::new(Client::new(&format!("{base}/{name}")).unwrap()));
-        let track = crate::model::Track {
-            title: "Test Song".into(),
-            artists: vec![crate::model::Link { name: "Test Artist".into(), id: None }],
-            ..Default::default()
-        };
-        let http = reqwest::Client::builder().no_proxy().build().unwrap();
-        let playback = find(&http, &addons, &track, false, tokio::time::Instant::now() + Duration::from_secs(5), Lookup::Playback).await.unwrap();
-        assert_eq!(playback.info.rung(), 1);
-        // The slow addon stays pending past playback's cutoff. Keep the plain copy
-        // even though its Atmos grace has not elapsed.
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(1);
-        let playback = tokio::time::timeout(Duration::from_secs(3), find(&http, &addons, &track, true, deadline, Lookup::Playback)).await.unwrap().unwrap();
-        assert_eq!(playback.url, format!("{base}/fast.flac"));
-        release_fine.send(1).unwrap();
-        let upgrade = find(&http, &addons, &track, false, tokio::time::Instant::now() + Duration::from_secs(5), Lookup::Upgrade { fresh: false }).await.unwrap();
-        assert_eq!(upgrade.info.rung(), 2);
-        assert_eq!(upgrade.url, "https://example.invalid/fine.flac");
-        // A fresh pass is the listener's manual upgrade ask: the cached answer is
-        // skipped, so the addon's newer word (the stage-2 link) is what comes back.
-        release_fine.send(2).unwrap();
-        let upgrade = find(&http, &addons, &track, false, tokio::time::Instant::now() + Duration::from_secs(5), Lookup::Upgrade { fresh: true }).await.unwrap();
-        assert_eq!(upgrade.url, "https://example.invalid/fine.flac?refreshed");
-        let refreshed = upgrade.selection.refresh(&http).await.unwrap();
-        assert_eq!(refreshed.url, "https://example.invalid/fine.flac?refreshed");
-        assert_eq!(refreshed.size, upgrade.size);
-        release_fine.send(3).unwrap();
-        // A later playback of the same track: the cached answers have gone stale by
-        // then, so the addons are asked again and the Atmos answer (stage 3) wins.
-        let addons = ["fast", "fine"].map(|name| Arc::new(Client::new(&format!("{base}/{name}")).unwrap()));
-        let playback = find(&http, &addons, &track, true, tokio::time::Instant::now() + Duration::from_secs(5), Lookup::Playback).await.unwrap();
-        assert_eq!(playback.info.rung(), 3);
-        server.abort();
-    }
-
-    #[test]
-    fn base_is_normalized_like_the_addon_protocol() {
-        assert_eq!(normalize_base(" https://music.example/addon/ "), "https://music.example/addon");
-        assert_eq!(normalize_base("https://music.example/addon/manifest.json"), "https://music.example/addon");
-        assert_eq!(normalize_base("https://music.example/addon/MANIFEST.JSON"), "https://music.example/addon");
-        assert_eq!(normalize_base("https://music.example"), "https://music.example");
-    }
-
-    #[test]
-    fn base_keeps_query_when_manifest_is_stripped() {
-        // Install URLs like `…/manifest.json?sources=tidal` must still
-        // normalize: without the split below, the suffix never matches
-        // and every endpoint built from the base 404s.
-        assert_eq!(
-            normalize_base("https://music.example/<token>/quality/manifest.json?sources=tidal"),
-            "https://music.example/<token>/quality?sources=tidal"
-        );
-        assert_eq!(
-            normalize_base("https://music.example/addon/manifest.json?foo=1#frag"),
-            "https://music.example/addon?foo=1#frag"
-        );
-        // No manifest suffix: untouched, query included.
-        assert_eq!(
-            normalize_base("https://music.example/addon?x=1"),
-            "https://music.example/addon?x=1"
-        );
-    }
-
-    #[test]
-    fn the_manifest_url_keeps_the_bases_query() {
-        // The install link's `?sources=tidal` survives normalization onto the base, so
-        // every endpoint must be built with the path before the query, not after it.
-        let base = normalize_base("https://addon.example/abc/quality/manifest.json?sources=tidal");
-        assert_eq!(base, "https://addon.example/abc/quality?sources=tidal");
-        let manifest = base_url_with(&base, &["manifest.json"]).unwrap();
-        assert_eq!(manifest.as_str(), "https://addon.example/abc/quality/manifest.json?sources=tidal");
-        let mut search = base_url_with(&base, &["search"]).unwrap();
-        search.query_pairs_mut().append_pair("quality", "LOSSLESS").append_pair("q", "test");
-        assert_eq!(search.as_str(), "https://addon.example/abc/quality/search?sources=tidal&quality=LOSSLESS&q=test");
-    }
-
-    #[test]
-    fn quality_labels_are_read() {
-        assert_eq!(number_before("Hi-Res FLAC 24-bit 96 kHz", "khz"), Some(96.0));
-        assert_eq!(number_before("Hi-Res FLAC 24-bit 96 kHz", "bit"), Some(24.0));
-        assert_eq!(number_before("320 kbps", "kbps"), Some(320.0));
-        assert_eq!(number_before("lossless", "kbps"), None);
-    }
-
-    #[test]
-    fn a_row_matches_only_its_own_recording() {
-        let target = |title: &str| Candidate {
-            id: "1".into(),
-            title: title.into(),
-            artist: "Carly Rae Jepsen".into(),
-            duration: Some(200),
-            quality: String::new(),
-            format: String::new(),
-            atmos: false,
-            stream_url: None,
-        };
-        let pick = |title: &str| rank(vec![target(title)], "Call Me Maybe", "Carly Rae Jepsen", Some(202), false).len();
-        assert_eq!(pick("Call Me Maybe"), 1);
-        assert_eq!(pick("Call Me Maybe (Live at Wembley)"), 0);
-        assert_eq!(pick("Call Me Maybe (Official Audio)"), 1);
-    }
-
-    #[test]
-    fn a_copy_without_the_artist_is_not_the_song() {
-        let row = |artist: &str| Candidate {
-            id: "1".into(),
-            title: "Call Me Maybe".into(),
-            artist: artist.into(),
-            duration: Some(200),
-            quality: String::new(),
-            format: String::new(),
-            atmos: false,
-            stream_url: None,
-        };
-        let pick = |artist: &str| rank(vec![row(artist)], "Call Me Maybe", "Carly Rae Jepsen", Some(202), false).len();
-        assert_eq!(pick(""), 0);
-        assert_eq!(pick("Someone Else"), 0);
-        assert_eq!(pick("Carly Rae Jepsen"), 1);
-        assert_eq!(pick("Carly Jepsen"), 1);
-    }
-
-    #[test]
-    fn a_retempoed_copy_of_the_same_song_is_the_song() {
-        // Same title and artist, only the length differs: the re-tempo filter is gone
-        // (the Android app's matcher never had one), so a sped-up or slowed copy that
-        // kept the title is matched rather than dropped.
-        let row = |secs: u32| Candidate {
-            id: "1".into(),
-            title: "Call Me Maybe".into(),
-            artist: "Carly Rae Jepsen".into(),
-            duration: Some(secs),
-            quality: String::new(),
-            format: String::new(),
-            atmos: false,
-            stream_url: None,
-        };
-        let pick = |secs: u32| rank(vec![row(secs)], "Call Me Maybe", "Carly Rae Jepsen", Some(202), false).len();
-        assert_eq!(pick(200), 1);
-        assert_eq!(pick(160), 1); // sped-up: matched, no length gate
-        assert_eq!(pick(250), 1); // slowed: matched too
-    }
-
-    #[test]
-    fn a_preferred_atmos_copy_leads_even_against_a_better_matched_plain_one() {
-        let row = |id: &str, artist: &str, atmos: bool| Candidate {
-            id: id.into(),
-            title: "Call Me Maybe".into(),
-            artist: artist.into(),
-            duration: Some(200),
-            quality: String::new(),
-            format: String::new(),
-            atmos,
-            stream_url: None,
-        };
-        let rows = vec![row("plain", "Carly Rae Jepsen", false), row("atmos", "Carly Jepsen", true)];
-        let ranked = rank(rows, "Call Me Maybe", "Carly Rae Jepsen", Some(202), true);
-        assert_eq!(ranked[0].id, "atmos");
-        // Without the preference the exact artist spelling still wins.
-        let rows = vec![row("plain", "Carly Rae Jepsen", false), row("atmos", "Carly Jepsen", true)];
-        assert_eq!(rank(rows, "Call Me Maybe", "Carly Rae Jepsen", Some(202), false)[0].id, "plain");
-    }
-
-    #[test]
-    fn the_badge_says_what_the_stream_is() {
-        let info = |codec: &str, rate: Option<u32>, bits: Option<u32>| Info {
-            source: "Addon".into(),
-            host: "example".into(),
-            codec: codec.into(),
-            quality: String::new(),
-            bitrate_kbps: None,
-            sample_rate: rate,
-            bit_depth: bits,
-            channels: None,
-            atmos: false,
-            size: 1,
-            duration_ms: 1,
-        };
-        assert_eq!(info("FLAC", Some(44_100), Some(16)).badge(), "Lossless");
-        assert_eq!(info("FLAC", Some(96_000), Some(24)).badge(), "Hi-Res Lossless");
-        assert_eq!(info("MP3", None, None).badge(), "High");
-        let atmos = Info { atmos: true, ..info("EAC3", None, None) };
-        assert_eq!(atmos.badge(), "Dolby Atmos");
-    }
-
-    #[test]
-    fn the_ladder_climbs_one_way() {
-        // The rung a background upgrade compares against: lossy < Lossless < Hi-Res <
-        // Atmos, strictly, so a same-tier answer never restarts the download.
-        let info = |codec: &str, rate: Option<u32>, bits: Option<u32>| Info {
-            source: "Addon".into(),
-            host: "example".into(),
-            codec: codec.into(),
-            quality: String::new(),
-            bitrate_kbps: None,
-            sample_rate: rate,
-            bit_depth: bits,
-            channels: None,
-            atmos: false,
-            size: 1,
-            duration_ms: 1,
-        };
-        let mp3 = info("MP3", None, None);
-        let flac = info("FLAC", Some(44_100), Some(16));
-        let hires = info("FLAC", Some(96_000), Some(24));
-        let atmos = Info { atmos: true, ..info("EAC3", None, None) };
-        assert!(mp3.rung() < flac.rung());
-        assert!(flac.rung() < hires.rung());
-        assert!(hires.rung() < atmos.rung());
-        assert_eq!(mp3.rung(), 0);
-        assert_eq!(flac.rung(), flac.rung()); // a same-tier answer is the same rung
-    }
-
-    #[test]
-    fn atmos_rows_are_read_off_the_names_addons_use() {
-        let row = |json: Value| json_is_atmos(&json);
-        assert!(row(serde_json::json!({"audioMode": "DOLBY_ATMOS"})));
-        assert!(row(serde_json::json!({"audioModes": ["STEREO", "DOLBY_ATMOS"]})));
-        assert!(row(serde_json::json!({"quality": "E-AC-3 JOC"})));
-        assert!(!row(serde_json::json!({"audioMode": "STEREO", "format": "FLAC"})));
-    }
-
-    #[test]
-    fn bitchord_auth_flags_are_read_like_the_android_app_reads_them() {
-        let flag = |v: Value| manifest_auth(&serde_json::json!({ "id": "x", "bitchordAuth": v }));
-        assert!(flag(Value::Bool(true)));
-        assert!(flag(Value::from(1)));
-        assert!(flag(Value::from("true")));
-        assert!(flag(Value::from("1")));
-        assert!(flag(Value::from("  true  ")));
-        assert!(!flag(Value::Bool(false)));
-        assert!(!flag(Value::from(0)));
-        assert!(!flag(Value::from("false")));
-        assert!(!flag(Value::from("off")));
-        assert!(!manifest_auth(&serde_json::json!({ "id": "x" })));
-    }
-
-    #[test]
-    fn an_auth_answer_is_named_for_what_it_is() {
-        let body = r#"{"error":"bitchord_auth","code":"missing","message":"no credentials"}"#;
-        assert_eq!(auth_answer(body).as_deref(), Some("the addon refused this client"));
-        assert_eq!(auth_answer(r#"{"error":"bitchord_auth","code":"unavailable"}"#).as_deref(), Some("the addon's verifier couldn't load BitChord's keys"));
-        assert!(auth_answer(r#"{"error":"other"}"#).is_none());
-        assert!(auth_answer("not json").is_none());
-    }
-}
+mod tests;
