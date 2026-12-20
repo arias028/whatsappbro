@@ -266,7 +266,13 @@ impl Worker {
         };
         let expiration = self.apply_ephemeral(&chat, &mut message);
         let id = client.generate_message_id().into_string();
-        let content = classify(&message).expect("validated interactive reply");
+        let Some(content) = super::super::classify(&message) else {
+            self.emit(Event::Error(
+                "This option is unavailable in WhatsappBro. Open the message in WhatsApp Web or on your phone."
+                    .into(),
+            ));
+            return;
+        };
         let quoted = with_quote.then(|| Quoted {
             labelled: Some(source.content.labelled()),
             chat: None,
@@ -730,5 +736,74 @@ mod tests {
             assert_eq!(worker.interactive_sending.len(), 1);
             assert!(events.try_iter().any(|event| matches!(event, Event::InteractiveReplyState { message, pending: false, .. } if message == "source")));
         }
+    }
+
+    #[test]
+    fn jarvis_option_reply_classifies_without_panicking() {
+        let jarvis = serde_json::json!({
+            "inline_widgets": [{
+                "kind": "option",
+                "data": {
+                    "button_style": "dotted_lines",
+                    "options": ["Mode rebahan total"]
+                }
+            }],
+            "stream_event_row": {
+                "event_name": "message.assistant",
+                "display_text": "Pilih mode:",
+                "display_text_ready": true
+            }
+        });
+        let payload = serde_json::json!({
+            "sections": [{
+                "view_model": {
+                    "__typename": "GenAISingleLayoutViewModel",
+                    "primitive": {
+                        "__typename": "GenAIMarkdownTextUXPrimitive",
+                        "text": "Pilih mode:"
+                    }
+                }
+            }],
+            "passthrough_payload": {
+                "__typename": "XMSGGenAIJarvisPayload",
+                "jarvis_envelope": serde_json::to_string(&jarvis).unwrap()
+            }
+        });
+        let mut original = wa::Message::default();
+        let mut rich = wa::AIRichResponseMessage::default();
+        rich.unified_response = MessageField::some({
+            let mut ur = wa::AIRichResponseUnifiedResponse::default();
+            ur.data = Some(serde_json::to_vec(&payload).unwrap());
+            ur
+        });
+        original.rich_response_message = MessageField::some(rich);
+
+        let mut source = Message {
+            id: "jarvis-1".into(),
+            chat: PEER.into(),
+            sender: PEER.into(),
+            sender_name: Some("Muse".into()),
+            from_me: false,
+            timestamp: 10,
+            content: super::super::super::classify(&original).unwrap(),
+            status: Delivery::Read,
+            delivered_at: None,
+            read_at: None,
+            quoted: None,
+            reactions: Vec::new(),
+            history_order: None,
+            edited: false,
+            mentions: Vec::new(),
+            forwarded: false,
+            thumbnail: None,
+        };
+        let jid = Worker::jid_of(PEER).unwrap();
+        let (reply, with_quote) = prepare(&source, &original, &jid, 0, None).unwrap();
+        assert!(!with_quote);
+        assert_eq!(
+            super::super::super::classify(&reply).unwrap().summary(),
+            "Mode rebahan total"
+        );
+        source.edited = false;
     }
 }

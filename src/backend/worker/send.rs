@@ -1205,7 +1205,10 @@ pub(super) async fn send_outgoing(
         bot_replies::attach_bot_metadata(&mut message, extra.bot_persona_id.as_deref(), &wire_jid);
     }
     let bot_nodes = bot_replies::bot_send_stanza_nodes(&wire_jid, extra.bot_is_muse);
-    let is_hatch = wire_jid.to_non_ad_string() == bot_replies::HATCH_BOT_FBID_JID;
+    // Hatch/Muse (`1807055946647697@bot`) works with normal bot metadata and
+    // stanza nodes; wrapping outbound messages in `secretEncryptedMessage`
+    // (`wrap_hatch_outbound`) causes the phone to reject them as unsupported.
+    let is_hatch = false;
 
     let result = async {
         let mut stanza_type_override: Option<whatsapp_rust::wacore::send::StanzaType> = None;

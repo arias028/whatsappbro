@@ -15,12 +15,21 @@ jobs:
   build:
     name: build (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     strategy:
       fail-fast: false
       matrix:
         include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            container: debian:12
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            container: debian:12
           - os: windows-latest
             target: x86_64-pc-windows-msvc
+          - os: windows-latest
+            target: aarch64-pc-windows-msvc
     steps:
       - name: Linux build dependencies
         if: runner.os == 'Linux'
@@ -104,10 +113,77 @@ jobs:
             dist/*.exe
           if-no-files-found: error
 
+  macos:
+    name: macOS universal app
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Resolve release version
+        run: |
+          cargo_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            test "$GITHUB_REF_NAME" = "v$cargo_version"
+            echo "RELEASE_TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_TAG=v$cargo_version" >> "$GITHUB_ENV"
+          fi
+          echo "APP_VERSION=$cargo_version" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Build both architectures
+        run: |
+          cargo build --locked --release --target aarch64-apple-darwin
+          cargo build --locked --release --target x86_64-apple-darwin
+      - name: Create universal binary and app bundle
+        run: |
+          mkdir -p universal dist/macos-input dist
+          lipo -create \
+            target/aarch64-apple-darwin/release/whatsappbro \
+            target/x86_64-apple-darwin/release/whatsappbro \
+            -output universal/whatsappbro
+          rm -rf target
+
+          app="dist/macos-input/WhatsappBro.app"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Library/LaunchAgents"
+          cp universal/whatsappbro "$app/Contents/MacOS/whatsappbro"
+          chmod 755 "$app/Contents/MacOS/whatsappbro"
+
+          sed "s/__VERSION__/${APP_VERSION}/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
+
+          cp packaging/macos/autostart.plist \
+            "$app/Contents/Library/LaunchAgents/me.paolino.fastsapp.autostart.plist"
+
+          iconset="$(mktemp -d)/whatsappbro.iconset"
+          mkdir -p "$iconset"
+          for size in 16 32 128 256 512; do
+            sips -z $size $size packaging/macos/icon-1024.png --out "$iconset/icon_${size}x${size}.png" >/dev/null
+            double=$((size * 2))
+            sips -z $double $double packaging/macos/icon-1024.png --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+          done
+          iconutil -c icns "$iconset" -o "$app/Contents/Resources/whatsappbro.icns"
+
+          cp assets/sounds/receive.wav "$app/Contents/Resources/whatsappbro-receive.wav"
+          cp assets/sounds/alert.wav "$app/Contents/Resources/whatsappbro-alert.wav"
+          cp README.md dist/macos-input/
+
+          codesign --force --entitlements packaging/macos/entitlements.plist --sign - "$app"
+          codesign --verify --strict "$app"
+
+          ln -s /Applications dist/macos-input/Applications
+          hdiutil create -volname "WhatsappBro" -srcfolder dist/macos-input \
+            -ov -format UDZO "dist/whatsappbro-${RELEASE_TAG}-macos-universal.dmg"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-universal
+          path: dist/*.dmg
+          if-no-files-found: error
+
   publish:
     name: GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build]
+    needs: [build, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
