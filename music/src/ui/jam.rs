@@ -2,7 +2,6 @@
 
 pub type Session = crate::jam::Session;
 
-pub const DEFAULT_MEMBERS: usize = 0;
 
 pub fn dev_hooks(_app: &mut super::App) {}
 pub fn dev_script(_app: &mut super::App, _ctx: &egui::Context, _now: f64) {}

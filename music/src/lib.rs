@@ -315,6 +315,10 @@ impl MusicHost {
         self.app.has_track()
     }
 
+    pub fn has_mini_bar(&self) -> bool {
+        self.app.has_mini_bar()
+    }
+
     pub fn is_modal_open(&self) -> bool {
         self.app.has_modal_open()
     }

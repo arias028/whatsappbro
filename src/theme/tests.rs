@@ -1,6 +1,5 @@
 use super::*;
 
-use super::*;
 
 /// Timers count in Inter's tabular figures whatever face draws the
 /// rest, and fall back like the interface text of their weight.

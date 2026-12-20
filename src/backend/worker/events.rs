@@ -1,52 +1,21 @@
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
-use std::io::{self, Seek, SeekFrom, Write};
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use tokio::sync::{mpsc, oneshot};
-use whatsapp_rust::download::MediaType;
-use whatsapp_rust::features::PresencePolicy;
-use whatsapp_rust::features::message_edit::{
-    SecretEncKind, decrypt_secret_encrypted_with_fallback, extract_envelope,
-    extract_secret_encrypted,
-};
-use whatsapp_rust::media::{
-    AudioOptions, DocumentOptions, ImageOptions, VideoOptions, audio_message, document_message,
-    image_message, video_message,
-};
 use whatsapp_rust::pair::NATIVE_CAMERA_DEEP_LINK_PREFIX;
-use whatsapp_rust::pair_code::PairCodeOptions;
 use whatsapp_rust::prelude::{
-    Bot, BotHandle, Client, Jid, MessageBuilderExt, MessageExt, MessageField, SendOptions, wa,
+    Jid, wa,
 };
-use whatsapp_rust::send::{PinDuration, RevokeType};
 use whatsapp_rust::types::events as wa_events;
-use whatsapp_rust::types::message::{EncMediaType, MessageInfo, MessageSource};
 use whatsapp_rust::types::presence::{ChatActivity, PresenceStatus, ReceiptType};
-use whatsapp_rust::upload::UploadOptions;
-use whatsapp_rust::wacore::download::{DownloadWriter, Downloadable};
-use whatsapp_rust::wacore::history_sync::{HistorySyncStream, MAX_DECOMPRESSED};
-use whatsapp_rust::wacore::iq::abprops;
-use whatsapp_rust::wacore::store::DevicePropsOverride;
-use whatsapp_rust::wacore_binary::jid::JidExt;
-use whatsapp_rust::waproto::protobuf::Message as _;
-use whatsapp_rust::{MediaRetryResult, MediaReuploadRequest};
 
 use super::super::{
-    Command, Event, GroupEdit, LinkStatus, MessageRemovalOutcome, Refusal, SendTurn, Unsent, Waker,
+    Command, Event, LinkStatus,
     read_sync::ReadSync,
 };
 use super::*;
-use crate::app::PAGE;
-use crate::archive::Archive;
-use crate::model::UploadGate;
 use crate::model::{
-    ATTACHMENT_DOWNLOAD_LIMIT, Chat, ChatId, ChatKind, Contact, Content, Delivery, Gif, GifError,
-    GifPage, LIVE_LOCATION_LIMIT, LinkPreview, Media, MentionRef, Message, Quoted, Reaction,
+    ChatKind, Contact, Delivery, MentionRef,
 };
-use crate::paths::AccountDirs;
-use crate::privacy::{self, PrivacyChoice, PrivacyKind};
 
 impl Worker {
     pub(super) async fn handle_session_deletion(&mut self, generation: u64, event: Arc<wa_events::Event>) {
@@ -869,11 +838,16 @@ impl Worker {
             ReceiptType::Played => Delivery::Played,
             ReceiptType::ReadSelf | ReceiptType::PlayedSelf => {
                 if receipt.source.chat.is_status_broadcast() {
+                    let played = receipt.r#type == ReceiptType::PlayedSelf;
                     for id in &receipt.message_ids {
                         if self.archive.mark_status_viewed(id).unwrap_or(false)
                             && let Ok(Some(item)) = self.archive.status_by_id(id)
                         {
                             self.emit(Event::StatusUpdated(item));
+                        } else if matches!(self.archive.status_by_id(id), Ok(None)) {
+                            // Offline, status updates can be filed after their
+                            // receipts: keep the read until the status arrives.
+                            self.early.wait_read(&chat, id, played);
                         }
                     }
                     return;

@@ -1,27 +1,20 @@
-use std::collections::HashMap;
 
-use crate::app::{App, Conversation, Presence};
+use crate::app::{App, Conversation};
 use crate::backend::LinkStatus;
-use crate::calls::{CallPhase, CallUpdate};
-use crate::model::CallDirection;
 use crate::model::{
-    Chat, ChatMedia, Contact, Content, Delivery, Dialog, InfoPanel, InfoView, LinkPreview, Media,
-    MediaTab, MentionRef, Message, Page, Quoted, Reaction,
+    Chat, Content, Dialog, InfoView, LinkPreview,
 };
 use crate::settings::ThemeChoice;
 use super::{
-    DEMO_INVITE_LINK, DOROTHY, FAMILY, JONAS, ME, SAMPLES, contacts_by_id, demo_waveform, media,
-    message, painted_avatar, sample_files, sample_map, sample_thumbnail, stock,
+    ME, SAMPLES, media,
+    message, sample_files, sample_map, stock,
 };
 use super::apply_flags;
 use super::samples::{
-    animated_sticker_sample, app_lock_sample, bubbles_sample, call_bubbles_sample,
-    call_sample, carousel_sample, chat_search_sample, group_call_sample, history_date_sample,
-    info_sample, interactive_actions_sample, interactive_list_sample, interactive_sample,
-    labels_sample, media_album_sample, message_info_sample, message_menu, meta_ai_sample,
-    motion_sample, phone_menu_sample, photos_sample, pin_sample, poll_sample, quote_sample,
-    sample_qr, shared_pack_sample, short_chat_sample, starred_sample, sticker_sample,
-    stock_frame, unlink, video_sample, wallpaper_image_sample,
+    animated_sticker_sample, chat_search_sample,
+    info_sample,
+    labels_sample, media_album_sample, message_menu, pin_sample, quote_sample,
+    sample_qr, shared_pack_sample, starred_sample, sticker_sample, unlink,
 };
 
 pub(super) fn apply_more_flag(app: &mut App, part: &str) {

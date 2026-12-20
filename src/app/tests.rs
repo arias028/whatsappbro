@@ -1,8 +1,10 @@
 
 pub(super) use super::*;
+pub(super) use crate::backend::{Backend, Event, LinkStatus, Refusal, Unsent};
+pub(super) use crate::model::{ChatFilter, Contact, InfoView, Label, SidebarDisplayMode};
+pub(super) use crate::settings::ThemeChoice;
 pub(super) use crate::model::{ChatKind, Content, Dialog, Media, MediaState, ReplyTarget, ToastKind};
 
-use super::*;
 
 pub(super) fn composer_undo_boundary_frame(
     app: &mut App,

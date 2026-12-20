@@ -1,27 +1,21 @@
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::path::Path;
 
 use egui::{
-    Align, Align2, Color32, CornerRadius, Frame, Key, KeyboardShortcut, Layout, Margin, Modifiers,
-    Rect, Sense, Stroke, Vec2, pos2, vec2,
+    Align, Layout, Sense, Stroke, Vec2, vec2,
 };
 
 use super::*;
-use crate::animation;
-use crate::app::{App, Conversation, JumpHighlight, KeyScroll, LinkPreviewState, RowHeight};
-use crate::geo::Spot;
+use crate::app::App;
 use crate::markup;
 use crate::model::{
-    Action, Chat, ChatActivity, ChatId, Content, Delivery, Dialog, LinkPreview, Media, MediaState,
-    Message, PickerTab, Scroll,
+    Action, Chat, Content, Delivery, Dialog, MediaState,
+    Message,
 };
 use crate::theme::{self, Icon, Palette};
-use crate::wallpaper;
 
-use super::super::focus::{self, Stop, TabStop};
 use super::super::widgets;
-use super::bubbles::{bubble_id, open_reaction_picker_action, speed_pill};
+use super::bubbles::bubble_id;
 use super::bubble_parts::{own_reaction, reaction_choice, QUICK_REACTIONS};
 use super::transcript::View;
 

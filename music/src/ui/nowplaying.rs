@@ -49,13 +49,13 @@ pub(super) use lyrics_panel::*;
 use egui::{Color32, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2};
 
 use super::widgets::{self, named, text_at};
-use super::{pages, ratings, shell, Action, App, NpTab, Repeat, Sleep, glyphs, karaoke};
+use super::{Action, App, NpTab, Repeat, Sleep, glyphs, karaoke};
 use crate::lyrics::{Lyrics, Sync, SyncKind};
 use crate::shader::Params;
 use crate::theme::{self, icon};
 
 /// A video's glow: its colours now, where they're easing to, and its picture.
-pub(super) struct Glow {
+pub(crate) struct Glow {
     pub(super) current: Vec<[f32; 3]>,
     pub(super) target: Vec<[f32; 3]>,
     pub(super) tex: egui::TextureHandle,

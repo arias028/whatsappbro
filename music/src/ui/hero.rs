@@ -27,7 +27,7 @@ const GACHA_MIN_POOL: usize = 4;
 
 /// A gacha roll under way: what it's spinning through, what it landed on, when it
 /// started (the reel rides the spin's progress) and when it ends.
-pub(super) struct Gacha {
+pub(crate) struct Gacha {
     pub from: f64,
     pub until: f64,
     pub won: Track,

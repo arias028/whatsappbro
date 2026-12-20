@@ -1,26 +1,20 @@
 //! The open chat: its header, the messages, and the composer.
 
-use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use egui::{
-    Align, Align2, Color32, CornerRadius, Frame, Key, KeyboardShortcut, Layout, Margin, Modifiers,
+    Align, Align2, Color32, Key, Layout, Margin,
     Rect, Sense, Stroke, Vec2, pos2, vec2,
 };
 
-use crate::animation;
-use crate::app::{App, Conversation, JumpHighlight, KeyScroll, LinkPreviewState, RowHeight};
-use crate::geo::Spot;
-use crate::markup;
+use crate::app::{App, Conversation};
 use crate::model::{
-    Action, Chat, ChatActivity, ChatId, Content, Delivery, Dialog, LinkPreview, Media, MediaState,
-    Message, PickerTab, Scroll,
+    Action, Chat, ChatId, Content, Delivery, Dialog,
 };
 use crate::theme::{self, Icon, Palette};
 use crate::wallpaper;
 
-use super::focus::{self, Stop, TabStop};
 use super::{
     attachment_preview, blocking, calls, caption_room, composer_rect_id, glass, keys, list_nav,
     macos_title_strip, narrow, overlay, polls, rail, titlebar_drag, widgets,
@@ -58,18 +52,22 @@ pub(crate) use bubbles::{
 pub use bubble_parts::footer_id;
 pub(crate) use bubble_parts::{display_delivery, own_reaction, reaction_choice};
 pub use composer::{composer_id, composer_pill_id, composer_text_id, scroll_metrics_id};
-pub(crate) use composer::{link_preview_strip_id, reply_strip_id, suggestion_list_id};
 pub use content::album_tile_id;
-pub(crate) use header::{back_button_id, header_rect_id, header_row_id};
+pub(crate) use header::header_rect_id;
+#[cfg(test)]
+pub(crate) use composer::{link_preview_strip_id, reply_strip_id, suggestion_list_id};
+#[cfg(test)]
+pub(crate) use header::{back_button_id, header_row_id};
+#[cfg(test)]
+pub(crate) use uploads::STRIP_GAP;
 pub(crate) use interactive::thumbnail_uri;
 pub(crate) use media_cards::{sticker_audio_key, video_controls, HEADER_ROW, VideoControls};
 pub(crate) use menus::{
     can_reply, copy_key_action, delete_for_everyone_action, delete_for_me_action,
     forward_action, list_menu, menu_width, quote_jump_action, quote_key_action, revoke_blocker,
-    revoke_refusal_said, Marks, MenuOrigin, RevokeBlocker,
+    revoke_refusal_said, Marks,
 };
 pub use transcript::{row_of, row_starts};
-pub(crate) use uploads::STRIP_GAP;
 
 
 /// Group-message avatar size.

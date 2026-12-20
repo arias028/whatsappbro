@@ -1,6 +1,5 @@
 use super::*;
 
-use super::*;
 
 /// An app whose open chat holds `messages`, by id and content, in order,
 /// with the folder it keeps its files in, which goes when dropped.

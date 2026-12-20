@@ -17,11 +17,10 @@ use std::collections::HashMap;
 
 use crate::app::{App, Conversation, Presence};
 use crate::backend::LinkStatus;
-use crate::calls::{CallPhase, CallUpdate};
+use crate::calls::CallPhase;
 use crate::model::CallDirection;
 use crate::model::{
-    Chat, ChatMedia, Contact, Content, Delivery, Dialog, InfoPanel, InfoView, LinkPreview, Media,
-    MediaTab, MentionRef, Message, Page, Quoted, Reaction,
+    Chat, Contact, Content, Delivery, Dialog, InfoView, LinkPreview, Media, MentionRef, Message, Page, Quoted, Reaction,
 };
 use crate::settings::ThemeChoice;
 

@@ -741,7 +741,7 @@ pub(super) fn dragging_the_chat_list_edge_left_never_widens_it() {
 #[cfg(test)]
 pub(super) mod wallpaper_tests {
     use super::{app, render};
-    use super::samples::*;
+    
 pub(super) use super::*;
     use crate::settings::WallpaperColor;
     use egui::epaint::{ClippedShape, Shape};
@@ -894,7 +894,7 @@ pub(super) use super::*;
 #[cfg(test)]
 pub(super) mod long_chat_tests {
     use super::app;
-    use super::samples::*;
+    
 pub(super) use super::*;
     use crate::model::{Action, Content};
 
@@ -1514,7 +1514,7 @@ pub(super) use super::*;
 #[cfg(test)]
 pub(super) mod picture_edge_tests {
     use super::app;
-    use super::samples::*;
+    
 pub(super) use super::*;
     use crate::model::{Action, Content};
 

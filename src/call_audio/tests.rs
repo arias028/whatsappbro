@@ -1,6 +1,5 @@
 use super::*;
 
-use super::*;
 
 #[test]
 fn mono_mixes_every_channel_in() {

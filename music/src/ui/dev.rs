@@ -1,6 +1,5 @@
 //! Dev hooks: test screenshots, the theme tour, frame pacing and `YTM_*` variables.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
@@ -58,7 +57,7 @@ pub(super) fn dev_script(ctx: &egui::Context, raw: &mut egui::RawInput) {
         Resize(egui::Pos2),
         Text(&'static str),
         Swipe(egui::TouchPhase, f32),
-        Shot(&'static str),
+        Shot,
         Quit,
     }
     let Some(script) = dev_var("YTM_SCRIPT") else { return };
@@ -87,7 +86,7 @@ pub(super) fn dev_script(ctx: &egui::Context, raw: &mut egui::RawInput) {
                     steps.extend((1..6).map(|i| (at + 0.02 * f64::from(i), Step::Swipe(egui::TouchPhase::Move, n / 6.0))));
                     steps.push((at + 0.11, Step::Swipe(egui::TouchPhase::End, 0.0)));
                 }
-                ("s", _) => steps.push((at, Step::Shot(value))),
+                ("s", _) => steps.push((at, Step::Shot)),
                 ("q", _) => steps.push((at, Step::Quit)),
                 _ => log::warn!("YTM_SCRIPT: can't read {step}"),
             }
@@ -106,7 +105,7 @@ pub(super) fn dev_script(ctx: &egui::Context, raw: &mut egui::RawInput) {
             Step::Text(text) => raw.events.push(egui::Event::Text((*text).to_owned())),
             // A touchpad flick, as Wayland sends it: points, with a phase each.
             Step::Swipe(phase, n) => raw.events.push(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, -*n), phase: *phase, modifiers: egui::Modifiers::NONE }),
-            Step::Shot(_) => {}
+            Step::Shot => {}
             Step::Quit => std::process::exit(0),
         }
     }
@@ -120,11 +119,6 @@ pub(super) fn dev_script(ctx: &egui::Context, raw: &mut egui::RawInput) {
             std::thread::sleep(Duration::from_millis(30));
         });
     }
-}
-
-/// `YTM_SCRIPT`'s `s:<name>`, as a file: `.png` added unless it's there already (#362).
-fn shot_file(name: &str) -> String {
-    if name.ends_with(".png") { name.to_owned() } else { format!("{name}.png") }
 }
 
 /// A `YTM_*` dev hook, read once: several are checked every frame.

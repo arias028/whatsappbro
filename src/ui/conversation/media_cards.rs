@@ -1,29 +1,22 @@
-use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use egui::{
-    Align, Align2, Color32, CornerRadius, Frame, Key, KeyboardShortcut, Layout, Margin, Modifiers,
+    Align, Align2, Color32, CornerRadius, Frame, Layout, Margin,
     Rect, Sense, Stroke, Vec2, pos2, vec2,
 };
 
 use super::*;
 use crate::animation;
-use crate::app::{App, Conversation, JumpHighlight, KeyScroll, LinkPreviewState, RowHeight};
-use crate::geo::Spot;
-use crate::markup;
 use crate::model::{
-    Action, Chat, ChatActivity, ChatId, Content, Delivery, Dialog, LinkPreview, Media, MediaState,
-    Message, PickerTab, Scroll,
+    Action, Content, Delivery, Media, MediaState,
+    Message,
 };
 use crate::theme::{self, Icon, Palette};
-use crate::wallpaper;
 
-use super::super::focus::{self, Stop, TabStop};
 use super::super::widgets;
 use super::bubbles::{bubble_id, speed_pill};
-use super::bubble_parts::{footer_over_picture, media_corners, time_over_picture, CARD_WIDTH};
-use super::menus::viewer_file;
+use super::bubble_parts::CARD_WIDTH;
 use super::transcript::{interact_visible, View};
 
 pub(super) const PICTURE_WIDTH: f32 = CARD_WIDTH;

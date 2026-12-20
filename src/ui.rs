@@ -191,7 +191,7 @@ fn main_view(app: &mut App, ui: &mut egui::Ui, list_only: bool) {
             chats::show(app, ui);
         }
     }
-    if app.page != Page::Music && app.has_music_track() {
+    if app.page != Page::Music && app.has_music_mini_bar() {
         let panel = egui::Panel::bottom("whatsappbro-music-mini")
             .resizable(false)
             .exact_size(58.0)

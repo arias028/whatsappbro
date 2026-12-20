@@ -13,7 +13,7 @@ use super::{Action, App, LibTab, Page, Repeat, jam, keybinds, notes, widgets};
 const RECENT: usize = 8;
 
 #[derive(Default)]
-pub(super) struct Palette {
+pub(crate) struct Palette {
     open: bool,
     query: String,
     selected: usize,

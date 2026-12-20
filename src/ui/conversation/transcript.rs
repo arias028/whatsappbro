@@ -1,27 +1,23 @@
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::path::PathBuf;
 
 use egui::{
-    Align, Align2, Color32, CornerRadius, Frame, Key, KeyboardShortcut, Layout, Margin, Modifiers,
-    Rect, Sense, Stroke, Vec2, pos2, vec2,
+    Align, Color32, CornerRadius, Frame, Layout, Margin,
+    Rect, Sense, Vec2, pos2, vec2,
 };
 
 use super::*;
-use crate::animation;
-use crate::app::{App, Conversation, JumpHighlight, KeyScroll, LinkPreviewState, RowHeight};
-use crate::geo::Spot;
+use crate::app::{App, Conversation, JumpHighlight, KeyScroll, RowHeight};
 use crate::markup;
 use crate::model::{
-    Action, Chat, ChatActivity, ChatId, Content, Delivery, Dialog, LinkPreview, Media, MediaState,
-    Message, PickerTab, Scroll,
+    Action, Chat, ChatId, Content,
+    Message, Scroll,
 };
 use crate::theme::{self, Icon, Palette};
-use crate::wallpaper;
 
-use super::super::focus::{self, Stop, TabStop};
+use super::super::focus::{Stop, TabStop};
 use super::super::widgets;
-use super::bubbles::{bubble, call_menu, timer_notice, typing_bubble, unread_divider_message, RunPlace, SelectionLeash};
+use super::bubbles::{bubble, typing_bubble, unread_divider_message, RunPlace};
 
 pub(super) struct View<'a> {
     pub(super) palette: Palette,

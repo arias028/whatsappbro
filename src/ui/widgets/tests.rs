@@ -1,6 +1,5 @@
 use super::*;
 
-use super::*;
 
 /// A menu open over a button, with a row for each of `labels` (one
 /// starting with `~` disabled), its first row focused, and the frames

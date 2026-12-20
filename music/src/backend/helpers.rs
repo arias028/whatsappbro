@@ -180,6 +180,7 @@ pub(super) fn same_segments(source: Source, old: Option<&[f64]>, new: Option<&[f
 /// The anonymous visionOS player says the video isn't there ("ERROR: This video is not
 /// available"), which is also its answer for an episode of a podcast added by RSS.
 /// Nothing in that answer tells the two apart.
+#[cfg(test)]
 pub(super) fn not_available(e: &anyhow::Error) -> bool {
     e.downcast_ref::<innertube::Refused>().is_some_and(|r| matches!(r.status.as_str(), "ERROR" | "UNPLAYABLE"))
 }

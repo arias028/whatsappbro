@@ -1,6 +1,5 @@
 use super::*;
 
-use super::*;
 use crate::model::{Dialog, Page, PickerTab};
 
 fn frame(app: &mut App, tour: &mut Tour, ctx: &egui::Context, events: Vec<Event>) {

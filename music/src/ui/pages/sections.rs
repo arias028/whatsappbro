@@ -357,7 +357,7 @@ pub(in crate::ui) fn downloads(app: &mut App, ui: &mut Ui, now: f64) {
 
 /// The categories Settings splits into: most used first, which is how they're listed.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
-pub(in crate::ui) enum SettingsTab {
+pub(crate) enum SettingsTab {
     #[default]
     Account,
     Connections,

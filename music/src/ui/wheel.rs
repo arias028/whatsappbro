@@ -30,7 +30,7 @@ const MAX_SPEED: f32 = 6000.0 * TOUCHPAD_SCALE;
 /// How long a pause ends a scroll, seconds, as egui's own timeout does.
 pub(super) const PAUSE: f64 = 0.15;
 
-pub(super) struct Glide {
+pub(crate) struct Glide {
     /// Points still to scroll, handed out a frame's share at a time.
     pending: Vec2,
     /// The current glide's time constant, seconds.

@@ -228,7 +228,7 @@ impl Bindings {
 }
 
 /// The settings' working set: the combinations, and a combination being picked.
-pub(super) struct State {
+pub(crate) struct State {
     pub bindings: Bindings,
     pub capture: Option<Capture>,
 }
@@ -422,7 +422,7 @@ fn key_of(key: egui::Key) -> Option<&'static str> {
 }
 
 /// A combination being picked for `cmd`.
-pub(super) struct Capture {
+pub(crate) struct Capture {
     cmd: Cmd,
     error: Option<String>,
 }

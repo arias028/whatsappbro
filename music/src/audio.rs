@@ -1139,14 +1139,14 @@ pub(super) const HANDOFF_WAIT: Duration = Duration::from_secs(3);
 
 /// The players' share of the volume: the slider's, or nothing (full) while network
 /// speakers play, the slider then setting the speaker's own volume, which it changes at once.
-pub(super) fn bar_gain(status: &AudioStatus, output: &Output) -> f32 {
+pub(in crate::audio) fn bar_gain(status: &AudioStatus, output: &Output) -> f32 {
     if output.remote.is_some() { return 1.0; }
     let slider = status.volume.lock().unwrap();
     if slider.logarithmic { slider.app.powi(3) } else { slider.app }
 }
 
 /// A resume can open another output before the loop's usual slider handoff runs.
-pub(super) fn resume_players(output: &mut Output, status: &AudioStatus, player: &Player, fading: &[Fading], sleep_vol: f32) {
+pub(in crate::audio) fn resume_players(output: &mut Output, status: &AudioStatus, player: &Player, fading: &[Fading], sleep_vol: f32) {
     output.sync_slider(status);
     let gain = bar_gain(status, output) * sleep_vol;
     for p in std::iter::once(player).chain(fading.iter().map(|f| &f.player)) {

@@ -30,7 +30,7 @@ pub(super) const DEFAULT_UNLIKE_MS: f32 = 600.0;
 const UNLIKE_MS: &str = "ratings_unlike_hold_ms";
 const UNLIKE_HINT: &str = "Hold to remove like";
 
-pub(super) struct Settings {
+pub(crate) struct Settings {
     pub player_button: bool,
     pub list_icons: bool,
     pub confirm_unlike: bool,
@@ -275,7 +275,7 @@ enum Entry {
 /// up to [`KEEP`] of them. Requests for scrolled-away tracks still count toward the limit
 /// until they finish.
 #[derive(Default)]
-pub(super) struct Ratings {
+pub(crate) struct Ratings {
     entries: HashMap<String, Entry>,
     in_flight: HashSet<u64>,
     pending_writes: HashMap<String, bool>,

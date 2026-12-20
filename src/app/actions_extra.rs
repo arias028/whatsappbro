@@ -1,23 +1,12 @@
-use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::*;
-use crate::account::Account;
-use crate::audio::{Player, Recorder};
-use crate::backend::{Backend, Command, Event, LinkStatus, Refusal, Unsent, Waker};
-use crate::i18n::Locale;
-use crate::image_preview::PreviewState;
+use crate::audio::Recorder;
+use crate::backend::Command;
 use crate::model::{
-    AccountId, Action, Chat, ChatFilter, ChatId, ChatMedia, Contact, Content, Delivery, Dialog,
-    Gif, GifError, GifPage, InfoPanel, InfoView, Label, Media, MediaState, Message, Page, PickerTab,
-    Scroll, SidebarDisplayMode, StickerPack, StickerShelf, Toast, ToastKind,
+    Action, Chat, ChatFilter, ChatId, Contact, Dialog, InfoView, Page, PickerTab,
+    Scroll, StickerShelf,
 };
-use crate::nav::{History, Location};
-use crate::paths::AppDirs;
-use crate::settings::{AccountRoster, NotificationSound, Settings, ThemeChoice};
-use crate::single_instance::{ControlCommand, Guard};
-use crate::theme::{self, Palette};
 
 impl App {
     pub(super) fn apply_more_action(&mut self, action: Action, ctx: &egui::Context) {

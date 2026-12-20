@@ -293,8 +293,10 @@ impl Worker {
         let author_name =
             (!from_me && !info.push_name.is_empty()).then(|| info.push_name.to_string());
         let (background_argb, font) = status_style(base);
+        let id = info.id.to_string();
+        let early_viewed = self.early.take_read("status@broadcast", &id).is_some();
         let item = StatusItem {
-            id: info.id.to_string(),
+            id,
             author: author.clone(),
             author_name,
             from_me,
@@ -303,7 +305,7 @@ impl Worker {
             background_argb,
             font,
             thumbnail: thumbnail_of(base),
-            viewed: from_me,
+            viewed: from_me || early_viewed,
         };
         let raw = message.encode_to_vec();
         match self.archive.insert_status(&item, Some(&raw)) {
@@ -391,7 +393,9 @@ impl Worker {
                 .clone()
                 .filter(|name| !from_me && !name.is_empty());
             let (background_argb, font) = status_style(base);
+            let early_viewed = self.early.take_read("status@broadcast", &id).is_some();
             let viewed = from_me
+                || early_viewed
                 || matches!(
                     info.status,
                     Some(wa::web_message_info::Status::READ | wa::web_message_info::Status::PLAYED)
@@ -1291,6 +1295,54 @@ mod tests {
         assert!(events
             .iter()
             .any(|e| matches!(e, Event::StatusUpdated(s) if s.id == "st-phone-viewed" && s.viewed)));
+    }
+
+    #[test]
+    fn early_read_self_receipt_on_status_broadcast_applies_on_ingest() {
+        let (mut worker, events_rx, _cmd_rx, _wa_rx) =
+            crate::backend::worker::receipt_tests::worker();
+        worker.me_pn = Some("628999@s.whatsapp.net".to_owned());
+        let now = crate::util::now();
+
+        let receipt = wa_events::Receipt::builder()
+            .message_ids(vec!["st-early-viewed".into()])
+            .source(MessageSource {
+                chat: Jid::status_broadcast(),
+                sender: "628444@s.whatsapp.net".parse().unwrap(),
+                ..Default::default()
+            })
+            .timestamp(whatsapp_rust::wacore::time::now_utc())
+            .r#type(ReceiptType::ReadSelf)
+            .offline(true)
+            .build();
+        worker.on_receipt(&receipt);
+
+        let msg = Arc::new(make_text_status_proto("Viewed before ingest", 0xFF1E6E4F, 0));
+        let info = MessageInfo {
+            source: MessageSource {
+                chat: Jid::status_broadcast(),
+                sender: "628444@s.whatsapp.net".parse().unwrap(),
+                is_from_me: false,
+                is_group: true,
+                ..Default::default()
+            },
+            id: "st-early-viewed".into(),
+            push_name: "Salam".into(),
+            timestamp: whatsapp_rust::wacore::time::from_secs(now - 20).unwrap(),
+            ..Default::default()
+        };
+        worker.ingest(&msg, &info);
+
+        assert!(worker
+            .archive
+            .status_by_id("st-early-viewed")
+            .unwrap()
+            .unwrap()
+            .viewed);
+        let events: Vec<Event> = events_rx.try_iter().collect();
+        assert!(events
+            .iter()
+            .any(|e| matches!(e, Event::StatusUpdated(s) if s.id == "st-early-viewed" && s.viewed)));
     }
 
     #[test]

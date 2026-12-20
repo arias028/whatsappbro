@@ -1,31 +1,24 @@
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use egui::{
-    Align, Align2, Color32, CornerRadius, Frame, Key, KeyboardShortcut, Layout, Margin, Modifiers,
+    Align, Color32, CornerRadius, Frame, Layout, Margin,
     Rect, Sense, Stroke, Vec2, pos2, vec2,
 };
 
 use super::*;
-use crate::animation;
-use crate::app::{App, Conversation, JumpHighlight, KeyScroll, LinkPreviewState, RowHeight};
-use crate::geo::Spot;
+use crate::app::App;
 use crate::markup;
 use crate::model::{
-    Action, Chat, ChatActivity, ChatId, Content, Delivery, Dialog, LinkPreview, Media, MediaState,
-    Message, PickerTab, Scroll,
+    Action, Chat, ChatActivity, Content, Dialog,
+    Message,
 };
 use crate::theme::{self, Icon, Palette};
-use crate::wallpaper;
 
-use super::super::focus::{self, Stop, TabStop};
 use super::super::widgets;
 use super::bubble_parts::*;
 use super::content::content;
-use super::interactive::{preview_card, rich_body};
-use super::menus::{context_menu, list_menu, selection_menu, viewer_file, MenuOrigin};
-use super::transcript::{allocate_visible, interact_visible, loose_picture, shows_sender_pictures, View};
+use super::menus::{context_menu, MenuOrigin};
+use super::transcript::{interact_visible, shows_sender_pictures, View};
 
 pub(super) fn typing_bubble(ui: &mut egui::Ui, view: &View<'_>, typers: &[(String, String, ChatActivity)]) {
     let palette = view.palette;

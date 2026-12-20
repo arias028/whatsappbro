@@ -181,7 +181,7 @@ impl App {
         );
         let seek_hit = egui::Rect::from_min_max(
             bar_rect.left_top(),
-            egui::pos2(bar_rect.right(), bar_rect.top() + 9.0),
+            egui::pos2(bar_rect.right() - 22.0, bar_rect.top() + 9.0),
         );
         let seek_resp = ui.interact(
             seek_hit,
@@ -315,6 +315,30 @@ impl App {
                 }
             },
         );
+
+        // Compact hide button tucked into the top-right corner above the expand button,
+        // strictly inside `bar_rect`.
+        let close_rect = egui::Rect::from_center_size(
+            egui::pos2(bar_rect.right() - 10.0, bar_rect.top() + 12.0),
+            egui::vec2(14.0, 14.0),
+        );
+        let close_resp = ui
+            .interact(close_rect, ui.id().with("mini-hide"), egui::Sense::click())
+            .on_hover_text("Hide mini player")
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let close_h = theme::anim_bool(ui.ctx(), close_resp.id.with("h"), close_resp.hovered(), 0.15);
+        if close_h > 0.0 {
+            ui.painter().circle_filled(
+                close_rect.center(),
+                close_rect.width() / 2.0,
+                theme::glass(0.12 * close_h),
+            );
+        }
+        let close_color = theme::lerp_color(faint, fg, close_h);
+        widgets::icon_at(ui, close_rect.center(), theme::icon::X, 10.0, close_color);
+        if close_resp.clicked() {
+            self.mini_bar_hidden_for = Some(track.id.clone());
+        }
 
         // Center: plain Apple Music-style synced lyric text (no container pill, no icon).
         let lyric_left = info_hit.right() + 16.0;
@@ -1230,7 +1254,7 @@ pub(in crate::ui) struct AccountCache {
 /// When the sleep timer pauses: at a moment (the audio thread pauses then, see
 /// `AudioCmd::SleepAt`), or once the song playing ends, holding the next one at its start.
 #[derive(Clone, Copy, PartialEq)]
-pub(in crate::ui) enum Sleep {
+pub(crate) enum Sleep {
     At(std::time::Instant),
     SongEnd,
 }
@@ -1253,7 +1277,7 @@ pub(in crate::ui) struct Session {
 }
 
 /// The song playing now, for the event it's owed when it stops being current.
-pub(in crate::ui) struct Watched {
+pub(crate) struct Watched {
     pub(in crate::ui) track: Track,
     /// Unix seconds once it actually began playing, which is the event's timestamp.
     pub(in crate::ui) started: Option<u64>,
@@ -1261,14 +1285,14 @@ pub(in crate::ui) struct Watched {
 }
 
 /// The song version playing in place of the music video `listed`, in play `generation`.
-pub(in crate::ui) struct PlayingAs {
+pub(crate) struct PlayingAs {
     pub(in crate::ui) generation: u64,
     pub(in crate::ui) listed: String,
     pub(in crate::ui) song: Track,
 }
 
 /// The next track staged into the audio engine for gapless handoff behind `after`.
-pub(in crate::ui) struct StagedNext {
+pub(crate) struct StagedNext {
     pub(in crate::ui) after: u64,
     pub(in crate::ui) generation: u64,
     pub(in crate::ui) repeat_one: bool,

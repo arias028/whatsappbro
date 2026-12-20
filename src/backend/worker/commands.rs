@@ -1,29 +1,15 @@
-use std::path::PathBuf;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use tokio::sync::{mpsc, oneshot};
-use whatsapp_rust::features::PresencePolicy;
-use whatsapp_rust::pair::NATIVE_CAMERA_DEEP_LINK_PREFIX;
 use whatsapp_rust::pair_code::PairCodeOptions;
-use whatsapp_rust::prelude::{Client, Jid, SendOptions};
-use whatsapp_rust::send::{PinDuration, RevokeType};
-use whatsapp_rust::wacore::store::DevicePropsOverride;
+use whatsapp_rust::prelude::Jid;
 
 use super::super::{
-    Command, Event, GroupEdit, LinkStatus, MessageRemovalOutcome, Refusal, SendTurn, Unsent, Waker,
-    read_sync::ReadSync,
+    Command, Event, MessageRemovalOutcome,
 };
 use super::*;
-use crate::app::PAGE;
-use crate::archive::Archive;
-use crate::model::UploadGate;
 use crate::model::{
-    ATTACHMENT_DOWNLOAD_LIMIT, Chat, ChatId, ChatKind, Contact, Content, Delivery, Gif, GifError,
-    GifPage, LIVE_LOCATION_LIMIT, LinkPreview, Media, MentionRef, Message, Quoted, Reaction,
+    ChatKind, Contact, Delivery,
 };
-use crate::paths::AccountDirs;
-use crate::privacy::{self, PrivacyChoice, PrivacyKind};
 
 impl Worker {
     pub(super) async fn handle_command(&mut self, command: Command) {

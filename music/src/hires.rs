@@ -377,7 +377,7 @@ impl Client {
 
     /// The rows that could be `track`, best first. `atmos` also asks the addon for its
     /// Dolby Atmos renditions, so the caller can prefer one across every source.
-    pub async fn picks(&self, http: &reqwest::Client, track: &crate::model::Track, atmos: bool) -> anyhow::Result<Vec<Candidate>> {
+    pub(crate) async fn picks(&self, http: &reqwest::Client, track: &crate::model::Track, atmos: bool) -> anyhow::Result<Vec<Candidate>> {
         let manifest = self.manifest(http).await?;
         if manifest.auth {
             anyhow::bail!("{}", AUTH_DESKTOP_MSG);

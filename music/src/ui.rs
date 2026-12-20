@@ -611,6 +611,7 @@ pub struct App {
     pub(super) wheel: wheel::Glide,
     // now playing
     pub(super) np_open: bool,
+    pub(super) mini_bar_hidden_for: Option<String>,
     pub(super) np_anim_visible: bool,
     pub(super) np_tab: NpTab,
     /// Settings › Appearance: the backdrop now playing uses, when it isn't the theme's
@@ -672,10 +673,6 @@ pub struct App {
     /// The Spotify transfer, running on the network runtime.
     pub(super) transfer: Arc<crate::transfer::Transfer>,
     pub(super) xfer: transfer::Setup,
-    /// Recognize song (Shazam): what it's doing or found.
-    pub(super) recognize: Arc<crate::recognize::Recognizer>,
-    /// It paused our playback to listen; play again once it has.
-    pub(super) recognizing: recognize::Recognizing,
     /// Whether the window runs under Wayland, refreshed each frame (it can't be raised
     /// or focused there; the recognize card brings the app back without a frame at hand).
     pub(super) wayland: bool,
@@ -728,11 +725,6 @@ pub struct App {
     /// Linux, Wayland session: an X11 window from the next start, so the mini player can
     /// stay above other windows.
     pub(super) mini_x11: bool,
-    /// Launch at login, read from the OS once at startup and written through
-    /// `crate::autostart` (the OS keeps the truth; see `autostart.rs`).
-    pub(super) launch_at_login: bool,
-    /// Settings › Window: draw with wgpu (Vulkan) from the next start (renderer.rs).
-    pub(super) wgpu_renderer: bool,
     /// The app icon (`appicon::ALL` id) shown on the window and in the tray.
     pub(super) app_icon: &'static str,
     /// The tray icon, up from the first frame (ForkChord's tray: Open, transport,

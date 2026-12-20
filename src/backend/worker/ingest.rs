@@ -1,52 +1,21 @@
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
-use std::io::{self, Seek, SeekFrom, Write};
-use std::path::{Path, PathBuf};
+use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
-use tokio::sync::{mpsc, oneshot};
-use whatsapp_rust::download::MediaType;
-use whatsapp_rust::features::PresencePolicy;
 use whatsapp_rust::features::message_edit::{
-    SecretEncKind, decrypt_secret_encrypted_with_fallback, extract_envelope,
+    SecretEncKind, decrypt_secret_encrypted_with_fallback,
     extract_secret_encrypted,
 };
-use whatsapp_rust::media::{
-    AudioOptions, DocumentOptions, ImageOptions, VideoOptions, audio_message, document_message,
-    image_message, video_message,
-};
-use whatsapp_rust::pair::NATIVE_CAMERA_DEEP_LINK_PREFIX;
-use whatsapp_rust::pair_code::PairCodeOptions;
 use whatsapp_rust::prelude::{
-    Bot, BotHandle, Client, Jid, MessageBuilderExt, MessageExt, MessageField, SendOptions, wa,
+    Jid, MessageExt, wa,
 };
-use whatsapp_rust::send::{PinDuration, RevokeType};
 use whatsapp_rust::types::events as wa_events;
-use whatsapp_rust::types::message::{EncMediaType, MessageInfo, MessageSource};
-use whatsapp_rust::types::presence::{ChatActivity, PresenceStatus, ReceiptType};
-use whatsapp_rust::upload::UploadOptions;
-use whatsapp_rust::wacore::download::{DownloadWriter, Downloadable};
-use whatsapp_rust::wacore::history_sync::{HistorySyncStream, MAX_DECOMPRESSED};
-use whatsapp_rust::wacore::iq::abprops;
-use whatsapp_rust::wacore::store::DevicePropsOverride;
-use whatsapp_rust::wacore_binary::jid::JidExt;
-use whatsapp_rust::waproto::protobuf::Message as _;
-use whatsapp_rust::{MediaRetryResult, MediaReuploadRequest};
+use whatsapp_rust::types::message::{EncMediaType, MessageInfo};
 
-use super::super::{
-    Command, Event, GroupEdit, LinkStatus, MessageRemovalOutcome, Refusal, SendTurn, Unsent, Waker,
-    read_sync::ReadSync,
-};
+use super::super::Event;
 use super::*;
-use crate::app::PAGE;
-use crate::archive::Archive;
-use crate::model::UploadGate;
 use crate::model::{
-    ATTACHMENT_DOWNLOAD_LIMIT, Chat, ChatId, ChatKind, Contact, Content, Delivery, Gif, GifError,
-    GifPage, LIVE_LOCATION_LIMIT, LinkPreview, Media, MentionRef, Message, Quoted, Reaction,
+    Content, Delivery, LIVE_LOCATION_LIMIT, MentionRef, Message, Quoted,
 };
-use crate::paths::AccountDirs;
-use crate::privacy::{self, PrivacyChoice, PrivacyKind};
 
 impl Worker {
     pub(super) fn ingest(&mut self, message: &Arc<wa::Message>, info: &MessageInfo) {

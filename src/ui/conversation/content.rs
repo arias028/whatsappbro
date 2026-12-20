@@ -1,32 +1,25 @@
-use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use egui::{
-    Align, Align2, Color32, CornerRadius, Frame, Key, KeyboardShortcut, Layout, Margin, Modifiers,
+    Align, Align2, Color32, CornerRadius, Frame, Layout, Margin,
     Rect, Sense, Stroke, Vec2, pos2, vec2,
 };
 
 use super::*;
-use crate::animation;
-use crate::app::{App, Conversation, JumpHighlight, KeyScroll, LinkPreviewState, RowHeight};
 use crate::geo::Spot;
-use crate::markup;
 use crate::model::{
-    Action, Chat, ChatActivity, ChatId, Content, Delivery, Dialog, LinkPreview, Media, MediaState,
-    Message, PickerTab, Scroll,
+    Action, Content, MediaState,
+    Message,
 };
 use crate::theme::{self, Icon, Palette};
-use crate::wallpaper;
 
-use super::super::focus::{self, Stop, TabStop};
 use super::super::widgets;
-use super::bubbles::{bubble_id, message_copy_row};
-use super::bubble_parts::{quote_block, CAROUSEL_CARD_WIDTH, CAROUSEL_GAP, CARD_WIDTH};
+use super::bubbles::bubble_id;
+use super::bubble_parts::{CAROUSEL_CARD_WIDTH, CAROUSEL_GAP};
 use super::interactive::{interactive_buttons, rich_body, thumbnail_uri};
-use super::media_cards::{attachment, fit_picture, frame_size, motion_clip, picture, video, video_note, PICTURE_WIDTH, STICKER_SIDE};
-use super::menus::{context_menu, shared_contact_details, MenuOrigin};
-use super::transcript::{interact_visible, View};
+use super::media_cards::{attachment, motion_clip, picture, video, video_note};
+use super::menus::shared_contact_details;
+use super::transcript::View;
 
 pub(super) fn content(
     ui: &mut egui::Ui,

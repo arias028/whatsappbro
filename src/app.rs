@@ -9,18 +9,17 @@ use std::time::{Duration, Instant};
 
 use crate::account::Account;
 use crate::audio::{Player, Recorder};
-use crate::backend::{Backend, Command, Event, LinkStatus, Refusal, Unsent, Waker};
+use crate::backend::{Command, Waker};
 use crate::i18n::Locale;
 use crate::image_preview::PreviewState;
 use crate::model::{
-    AccountId, Action, Chat, ChatFilter, ChatId, ChatMedia, Contact, Content, Delivery, Dialog,
-    Gif, GifError, InfoPanel, InfoView, Label, Media, MediaState, Message, Page, PickerTab, Scroll,
-    SidebarDisplayMode, StickerPack, StickerShelf, Toast, ToastKind,
+    AccountId, Action, Chat, ChatId, ChatMedia, Content, Delivery, Dialog, Gif, GifError,
+    InfoPanel, MediaState, Message, Page, PickerTab, Scroll, StickerPack, StickerShelf, Toast,
 };
-use crate::nav::{History, Location};
+use crate::nav::History;
 use crate::paths::AppDirs;
-use crate::settings::{AccountRoster, NotificationSound, Settings, ThemeChoice};
-use crate::single_instance::{ControlCommand, Guard};
+use crate::settings::{AccountRoster, NotificationSound, Settings};
+use crate::single_instance::ControlCommand;
 use crate::theme::{self, Palette};
 
 /// The notice a failed attachment download shows, in the chat bubble and in

@@ -630,7 +630,7 @@ fn share_url(target: &Target) -> String {
 /// Subscribing and unsubscribing from artist pages: one at a time, and what each settled,
 /// so an artist page asked for before a change can't undo it.
 #[derive(Default)]
-pub(super) struct Subscriptions {
+pub(crate) struct Subscriptions {
     /// The one under way: its channel, and whether it subscribes.
     running: Option<(String, bool)>,
     /// Each channel's last change: where it stands, and when YouTube Music answered.

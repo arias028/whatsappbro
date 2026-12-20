@@ -1,6 +1,5 @@
 use super::*;
 
-use super::*;
 
 /// A header title shows only when it fits before its buttons, whatever
 /// the language makes of it.

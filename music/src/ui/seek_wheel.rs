@@ -28,7 +28,7 @@ const NEAR: f32 = 1.0;
 /// song, which a notch too many near the end shouldn't.
 const END: f32 = 1.0;
 
-pub(super) struct SeekWheel {
+pub(crate) struct SeekWheel {
     /// The seek bar pointed at, last frame (set while drawing them).
     over: Option<Rect>,
     /// Seconds turned that haven't moved the position yet (under [`MIN`]).
@@ -307,6 +307,7 @@ mod tests {
         assert_eq!(turn(&mut w, vec![notch(0.1)], 5.0, 60.0), None);
     }
 
+    #[test]
     fn a_macos_coast_seeks_nothing_and_scrolls_nothing() {
         let mut w = SeekWheel::default();
         let coast = Event::MouseWheel { unit: MouseWheelUnit::Point, delta: vec2(0.0, 40.0), phase: TouchPhase::Move, modifiers: Modifiers::NONE };

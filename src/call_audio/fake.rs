@@ -1,6 +1,5 @@
 use super::*;
 
-use super::*;
 use std::sync::Mutex;
 use std::sync::MutexGuard;
 use std::sync::atomic::AtomicUsize;

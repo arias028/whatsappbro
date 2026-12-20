@@ -73,7 +73,7 @@ pub enum Action {
     NotRecommended(Track),
 }
 
-pub(super) enum Dialog {
+pub(crate) enum Dialog {
     /// `query` narrows the list down to the playlists whose names have its words.
     PickPlaylist { tracks: Vec<Track>, query: String },
     NewPlaylist { title: String, tracks: Vec<Track> },
@@ -99,7 +99,7 @@ pub(super) enum Dialog {
 /// The backup-stream prompt's state: hidden until a bot-checked stream is refused,
 /// dismissed once the listener answers it (either way).
 #[derive(Default, PartialEq, Eq)]
-pub(super) enum BackupPrompt {
+pub(crate) enum BackupPrompt {
     #[default]
     Hidden,
     Open,
@@ -236,7 +236,7 @@ pub(super) type SourceTest = Option<Option<(bool, String)>>;
 /// What the one-button custom provider add learned about a link: each format's verdict
 /// once its probe answers (`None` while it runs), so both show on their own lines.
 #[derive(Clone, Debug, Default)]
-pub(super) struct ProviderVerdicts {
+pub(crate) struct ProviderVerdicts {
     /// The Bitchord addon format (manifest + search + stream).
     pub bitchord: Option<(bool, String)>,
     /// The Monochrome protocol (search + track streamer or relay).

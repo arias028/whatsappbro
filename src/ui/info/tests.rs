@@ -1,4 +1,3 @@
-use super::*;
 
 /// The picture opens the viewer on its own, not a chat's album (#640).
 #[test]

@@ -209,59 +209,6 @@ pub(in crate::ui) fn live_mono_servers(app: &App) -> String {
     app.mono_servers.iter().map(|s| s.trim()).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
-/// Settings › General › Updates: the channel to take them from, and a check on demand.
-/// A nightly build of the newest changes is published every night there are some; it can
-/// break at any time. Stable follows the finished releases only.
-pub(in crate::ui) fn settings_updates(app: &mut App, ui: &mut Ui) {
-    use crate::update::State;
-    let mut channel = None;
-    settings_section(ui, "Updates", None, None, |ui| {
-        // A Flatpak gets whichever version Flatpak gives it: there's no channel to pick.
-        if !crate::update::flatpak() {
-            let desc = "Stable: finished releases, ready for everyday listening.\nNightly: experimental. It can break at any time.";
-            setting_row(ui, "Update channel", Some(desc), |ui| {
-                let btn = dropdown_button(ui, if app.update_nightly { "Nightly" } else { "Stable" }, 140.0, "Update channel");
-                egui::Popup::menu(&btn).show(|ui| {
-                    ui.set_width(140.0);
-                    ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                    ui.add_space(4.0);
-                    for (label, nightly) in [("Stable", false), ("Nightly", true)] {
-                        if option_row(ui, label, nightly == app.update_nightly).clicked() {
-                            channel = Some(nightly);
-                            ui.close();
-                        }
-                    }
-                    ui.add_space(4.0);
-                });
-            });
-            divider(ui);
-        }
-        let status = match app.updater.as_ref().map(|u| u.state()) {
-            Some(State::Checking) => "Checking for updates…".to_owned(),
-            Some(State::Downloading { percent, .. }) => format!("Downloading… {percent}%"),
-            Some(State::Ready { version, .. }) => format!("{version} is downloaded. Select Restart to update to install it"),
-            Some(State::Available { version, appimage_missing: true, .. }) => format!("{version} is out. No AppImage is available for your system."),
-            Some(State::Available { version, .. }) => format!("{version} is out"),
-            Some(State::Failed(e)) => format!("The check failed: {e}"),
-            _ => format!("You're on {}. Checks run at launch and every six hours.", crate::update::current_version()),
-        };
-        let mut check = false;
-        setting_row(ui, "Check now", Some(&status), |ui| {
-            ui.add_enabled_ui(crate::ui::updatable(), |ui| {
-                check = pill(ui, "Check for updates", None, false).clicked();
-            });
-        });
-        if check {
-            if let Some(u) = &app.updater {
-                u.set_nightly(app.update_nightly);
-                u.check();
-            }
-        }
-    });
-    if let Some(nightly) = channel {
-        app.set_update_nightly(nightly);
-    }
-}
 
 /// Settings › General › About: where this app comes from. Most of it — the playback
 /// engine, the UI, the jam sync, the installers — is ytm-rs's code, and the credit
@@ -309,69 +256,6 @@ pub(in crate::ui) fn about_row(ui: &mut Ui, title: &str, desc: &str, label: &str
     lui.hyperlink_to(link_g, url);
 }
 
-/// Settings › Mini player.
-pub(in crate::ui) fn settings_mini(app: &mut App, ui: &mut Ui) {
-    use crate::ui::mini;
-    let dir = app.backend.data_dir().to_owned();
-    let opengl = crate::renderer::active() == crate::renderer::Renderer::OpenGl;
-    let desc = if opengl {
-        "Experimental. A small pill that shows its controls when you point at it."
-    } else {
-        "Experimental. A small pill that shows its controls when you point at it. Needs OpenGL, not Vulkan."
-    };
-    settings_section(ui, "Mini player", None, None, |ui| {
-        ui.add_enabled_ui(opengl, |ui| {
-            setting_row(ui, "Pill mini player", Some(desc), |ui| {
-                let mut on = opengl && mini::pill_saved(&dir);
-                if toggle(ui, &mut on, "Pill mini player").changed()
-                    && let Err(e) = mini::save_pill(&dir, on)
-                {
-                    log::warn!("mini player: couldn't save the style: {e}");
-                }
-            });
-            divider(ui);
-            setting_row(ui, "Auto-hide controls", Some("In lyrics mode, the top bar and player controls slide away, leaving only the lyrics. They come back while you point at the mini player."), |ui| {
-                toggle(ui, &mut app.mini.lyrics_autohide, "Auto-hide controls");
-            });
-            divider(ui);
-            setting_row(ui, "Keep the pill extended in lyrics mode", Some("The mini player stays at its hovered width while lyrics are showing, giving the line more room. Pointing at it still shows the controls."), |ui| {
-                toggle(ui, &mut app.mini.pill_extended, "Keep the pill extended in lyrics mode");
-            });
-            divider(ui);
-            setting_row(ui, "Cover art background", Some("The song's cover art fills the mini player card, dimmed behind the lyrics and controls."), |ui| {
-                toggle(ui, &mut app.mini.cover_bg, "Cover art background");
-            });
-            if app.mini.cover_bg {
-                divider(ui);
-                setting_row(ui, "Cover blur index", None, |ui| {
-                    step_slider(ui, &mut app.mini.cover_blur, (0.0, 10.0, 1.0), Some(0.0), |v| format!("{}", v.round() as u32), "Cover blur index");
-                });
-                divider(ui);
-                setting_row(ui, "Cover opacity", None, |ui| {
-                    // Fills from the left like a level; a double-click still goes to 100%.
-                    step_slider_home(ui, &mut app.mini.cover_opacity, (0.0, 100.0, 1.0), Some(0.0), Some(100.0), |v| format!("{}%", v.round() as u32), "Cover opacity");
-                });
-            }
-        });
-        divider(ui);
-        setting_row(ui, "Keep on top", Some("The mini player stays above other windows."), |ui| {
-            let mut on = app.mini.pinned;
-            if toggle(ui, &mut on, "Keep on top").changed() {
-                app.mini.set_pinned(ui.ctx(), on);
-            }
-        });
-        if opengl && mini::pill_saved(&dir) != mini::pill_active() {
-            divider(ui);
-            let mut restart = false;
-            setting_row(ui, "Restart to apply", Some("The mini player changes style from the next start."), |ui| {
-                restart = pill(ui, "Restart now", None, true).clicked();
-            });
-            if restart {
-                app.restart(ui.ctx());
-            }
-        }
-    });
-}
 
 /// Settings › Downloads.
 pub(in crate::ui) fn settings_downloads(ui: &mut Ui) {
@@ -776,17 +660,6 @@ pub(in crate::ui) fn settings_zoom(ui: &mut Ui) {
     }
 }
 
-/// Settings › General's first card: the project's Discord server — the same place the
-/// update catalogue's news lands first.
-pub(in crate::ui) fn settings_community(ui: &mut Ui) {
-    settings_section(ui, "Community", None, None, |ui| {
-        setting_row(ui, "Join the Discord server", Some("Release news as it happens, help with the app, and the talk the project runs on."), |ui| {
-            if pill(ui, "Join server", Some(icon::USERS), true).clicked() {
-                ui.ctx().open_url(egui::OpenUrl::new_tab(crate::discord::DISCORD_INVITE));
-            }
-        });
-    });
-}
 
 /// Settings › Window.
 pub(in crate::ui) fn settings_window(app: &mut App, ui: &mut Ui) {
@@ -1349,14 +1222,6 @@ pub(in crate::ui) fn setting_row(ui: &mut Ui, title: &str, desc: Option<&str>, c
     setting_row_shown(ui, title, desc, 210.0, control);
 }
 
-/// A settings row whose controls take `control_w` rather than one control's 230, for a
-/// dropdown with a switch beside it (Discord's card lines).
-pub(in crate::ui) fn setting_row_wide(ui: &mut Ui, title: &str, desc: Option<&str>, control_w: f32, control: impl FnOnce(&mut Ui)) {
-    if !filter_show(ui, &format!("{title} {}", desc.unwrap_or_default())) {
-        return;
-    }
-    setting_row_shown(ui, title, desc, control_w, control);
-}
 
 /// The row itself, without the filter check: for a block that's gated as one unit — a row
 /// and the widgets that belong to it show together or not at all.
@@ -1389,26 +1254,6 @@ pub(in crate::ui) fn divider(ui: &mut Ui) {
     }
 }
 
-/// A settings row that opens somewhere else: the whole row is the button, with a
-/// chevron on the right. A search that doesn't find it leaves it out.
-pub(in crate::ui) fn open_row(ui: &mut Ui, title: &str, desc: &str) -> bool {
-    if !filter_show(ui, &format!("{title} {desc}")) {
-        return false;
-    }
-    let w = ui.available_width();
-    let text_w = (w - 230.0).max(200.0);
-    let title_g = widgets::galley(ui, title, theme::semibold(14.5), theme::text(), text_w);
-    let desc_g = widgets::galley_wrapped(ui, desc, theme::regular(12.5), theme::text_dim(), text_w, 3);
-    let text_h = title_g.size().y + desc_g.size().y + 3.0;
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, (text_h + 26.0).max(58.0)), Sense::click());
-    let resp = named(resp, title).on_hover_cursor(egui::CursorIcon::PointingHand);
-    let top = rect.center().y - text_h / 2.0;
-    let title_h = title_g.size().y;
-    ui.painter().galley(pos2(rect.left(), top), title_g, theme::text());
-    ui.painter().galley(pos2(rect.left(), top + title_h + 3.0), desc_g, theme::text_dim());
-    widgets::icon_at(ui, pos2(rect.right() - 8.0, rect.center().y), icon::CHEVRON_RIGHT, 16.0, theme::text_faint());
-    resp.clicked()
-}
 
 pub(in crate::ui) fn divider_line(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());

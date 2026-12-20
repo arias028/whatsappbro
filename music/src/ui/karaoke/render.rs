@@ -572,7 +572,7 @@ pub(super) fn wobble(e: f64) -> (f32, f32) {
 }
 
 /// One glyph of a word, positioned for this frame.
-pub(super) struct GlyphQuad {
+pub(crate) struct GlyphQuad {
     pub(super) rect: Rect,
     pub(super) uv: Rect,
     /// Letter index and count, for the letter-space gradient.
@@ -875,7 +875,7 @@ impl Slot {
 pub(super) type LineStep = (i32, i32, u64);
 
 #[derive(Default)]
-pub(super) struct Glow {
+pub(crate) struct Glow {
     /// A copy of the font atlas, refreshed when glyphs we need aren't in it yet.
     pub(super) atlas: Option<Arc<Coverage>>,
     /// Per glowing word: its texture, when it was last drawn, the content rect its image

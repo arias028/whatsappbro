@@ -1,17 +1,13 @@
-use std::collections::HashMap;
 
-use crate::app::{App, Conversation, Presence};
-use crate::backend::LinkStatus;
+use crate::app::App;
 use crate::calls::{CallPhase, CallUpdate};
 use crate::model::CallDirection;
 use crate::model::{
-    Chat, ChatMedia, Contact, Content, Delivery, Dialog, InfoPanel, InfoView, LinkPreview, Media,
-    MediaTab, MentionRef, Message, Page, Quoted, Reaction,
+    Chat, ChatMedia, Content, Delivery, Dialog, InfoPanel, InfoView, Message, Quoted,
 };
-use crate::settings::ThemeChoice;
 use super::{
-    DEMO_INVITE_LINK, DOROTHY, FAMILY, JONAS, ME, SAMPLES, contacts_by_id, demo_waveform, media,
-    message, painted_avatar, sample_files, sample_map, sample_thumbnail, stock,
+    ME, SAMPLES, media,
+    message, sample_files, sample_thumbnail, stock,
 };
 
 pub(in crate::demo) fn shared_pack_sample(app: &mut App, open: bool) {

@@ -24,7 +24,7 @@ use egui::{Color32, Pos2, Rect, Sense, Ui, Vec2, ViewportCommand, WindowLevel, p
 use serde::{Deserialize, Serialize};
 
 use super::widgets::{self, icon_at, named, paint_cover, text_at};
-use super::{Action, App, BackupPrompt, Repeat, fmt_time, glyphs, nowplaying, ratings, shell, titlebar};
+use super::{Action, App, fmt_time, glyphs, titlebar};
 use crate::theme::{self, icon};
 
 // Decisions that are easy to change.
@@ -85,7 +85,6 @@ pub(super) const SNAP_AFTER: f64 = 0.3;
 /// The size in the video's shape (`ratio`, width over height) and within `min` and `max`,
 /// keeping the width, or with `by_height` the height.
 pub(super) mod view;
-use view::*;
 pub use view::{pill, strip, video_pip};
 
 fn in_shape(ratio: f32, size: Vec2, by_height: bool, min: Vec2, max: Vec2) -> Vec2 {
@@ -263,6 +262,7 @@ pub fn pill_saved(data_dir: &std::path::Path) -> bool {
     std::fs::read_to_string(data_dir.join("mini_style")).is_ok_and(|s| s.trim() == "pill")
 }
 
+#[cfg(test)]
 pub fn save_pill(data_dir: &std::path::Path, on: bool) -> std::io::Result<()> {
     std::fs::write(data_dir.join("mini_style"), if on { "pill" } else { "strip" })
 }

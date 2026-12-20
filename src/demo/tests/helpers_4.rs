@@ -3,7 +3,7 @@ use super::*;
 #[cfg(test)]
 pub(super) mod bubble_detail_tests {
     use super::app;
-    use super::samples::*;
+    
 pub(super) use super::*;
 
     /// Runs frames at `size` and returns the last frame's shapes.
@@ -489,7 +489,7 @@ pub(super) use super::*;
 #[cfg(test)]
 pub(super) mod call_surface_tests {
     use super::{app, frame_with};
-    use super::samples::*;
+    
 pub(super) use super::*;
     use crate::model::Action;
 
@@ -960,7 +960,7 @@ pub(super) use super::*;
 #[cfg(test)]
 pub(super) mod call_preview_tests {
     use super::app;
-    use super::samples::*;
+    
 pub(super) use super::*;
 
     #[test]
@@ -1003,7 +1003,7 @@ pub(super) use super::*;
 #[cfg(test)]
 pub(super) mod rail_tests {
     use super::app;
-    use super::samples::*;
+    
 pub(super) use super::*;
     use crate::model::{Action, Page};
     use crate::ui::focus::{self, Stop};

@@ -1,6 +1,5 @@
 use super::*;
 
-use super::*;
 
 fn titles(section: Section, filter: &Filter) -> Vec<String> {
     let (_, rows) = section.visible(filter);

@@ -276,39 +276,6 @@ impl App {
         }
     }
 
-    /// Connect Discord: the sign-in window opens discord.com; the token it hides
-    /// behind a fresh iframe is captured and filed in the vault, then the account is
-    /// asked who it is (for the row's name and picture).
-    pub(super) fn link_discord(&mut self) {
-        if self.discord_link_busy {
-            return;
-        }
-        self.discord_link_busy = true;
-        let profile = self.backend.data_dir().join("webview-discord");
-        let backend = self.backend.clone();
-        let done = move |outcome| {
-            let b = backend.clone();
-            backend.spawn(async move {
-                match outcome {
-                    crate::login::Outcome::Token(token) => {
-                        if let Err(e) = crate::vault::set("discord token", &b.data_dir(), token.as_bytes()) {
-                            log::warn!("saving the Discord sign-in: {e}");
-                        }
-                        let service = crate::discord_link::Service::new(&b);
-                        let user = service.user_info(&token).await.ok();
-                        *LINK_RESULT.lock().unwrap() = Some(Ok((token, user)));
-                    }
-                    crate::login::Outcome::Cancelled => {}
-                    crate::login::Outcome::Failed(e) => {
-                        *LINK_RESULT.lock().unwrap() = Some(Err(e));
-                    }
-                    crate::login::Outcome::Cookie(_) => {}
-                }
-                b.wake();
-            });
-        };
-        crate::login::spawn(crate::login::Site::Discord, profile, done);
-    }
 
     /// The sign-in window's outcome, if one has landed since last asked.
     pub(super) fn take_discord_link_result(&mut self) -> Option<Result<(String, Option<crate::discord_link::User>), String>> {
@@ -317,20 +284,6 @@ impl App {
         Some(r)
     }
 
-    /// Disconnect the linked account: the gateway goes away and the token is deleted.
-    pub(super) fn unlink_discord(&mut self) {
-        if let Some(link) = self.discord_link.take() {
-            link.shutdown();
-        }
-        crate::vault::delete("discord token", &self.backend.data_dir());
-        self.discord_link_token = None;
-        self.discord_link_user = None;
-        self.discord_sent = None;
-        // Fall back to the plain IPC card while presence stays on.
-        if self.discord_enabled && self.discord.is_none() {
-            self.discord = crate::discord::Discord::spawn();
-        }
-    }
 
     /// Tell Last.fm what's playing, and scrobble it once it has played half its length
     /// or 4 minutes (songs under 30 s don't count). Runs every frame, like Discord's.
@@ -424,21 +377,6 @@ impl App {
         }
     }
 
-    /// Switch between the stable and nightly update channels, and look for an update
-    /// on the new one right away.
-    pub(super) fn set_update_nightly(&mut self, nightly: bool) {
-        if nightly == self.update_nightly {
-            return;
-        }
-        self.update_nightly = nightly;
-        log::info!("update channel: {}", if nightly { "nightly" } else { "stable" });
-        if let Some(u) = &self.updater {
-            u.set_nightly(nightly);
-            if updatable() {
-                u.check();
-            }
-        }
-    }
 
     /// Close the app so the downloaded update installs, then relaunch it.
     pub(super) fn restart_to_update(&mut self, ctx: &egui::Context) {

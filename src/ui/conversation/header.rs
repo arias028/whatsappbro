@@ -1,25 +1,17 @@
-use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use egui::{
-    Align, Align2, Color32, CornerRadius, Frame, Key, KeyboardShortcut, Layout, Margin, Modifiers,
-    Rect, Sense, Stroke, Vec2, pos2, vec2,
+    Align, Color32, CornerRadius, Frame, Layout, Margin,
+    Rect, Sense, Vec2, pos2, vec2,
 };
 
 use super::*;
-use crate::animation;
-use crate::app::{App, Conversation, JumpHighlight, KeyScroll, LinkPreviewState, RowHeight};
-use crate::geo::Spot;
-use crate::markup;
+use crate::app::App;
 use crate::model::{
-    Action, Chat, ChatActivity, ChatId, Content, Delivery, Dialog, LinkPreview, Media, MediaState,
-    Message, PickerTab, Scroll,
+    Action, Chat, ChatActivity, Dialog,
 };
 use crate::theme::{self, Icon, Palette};
-use crate::wallpaper;
 
-use super::super::focus::{self, Stop, TabStop};
+use super::super::focus::{Stop, TabStop};
 use super::super::widgets;
 
 pub(super) const BUTTON_GLASS: f32 = 36.0;
@@ -663,7 +655,7 @@ pub(super) fn header_capsule_icon(
         theme::paint_icon(ui, icon, rect, size * press, fg);
     }
     #[cfg(any(test, feature = "demo"))]
-    super::focus::name_button(ui.ctx(), tooltip, response.id);
+    crate::ui::focus::name_button(ui.ctx(), tooltip, response.id);
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     if tooltip.is_empty() {
         response

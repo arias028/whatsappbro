@@ -8,7 +8,7 @@ use egui::{Align2, Color32, Rect, RichText, Sense, Ui, Vec2, pos2, vec2};
 use super::arrive;
 use super::row_drag;
 use super::widgets::{self, RowOpts, card, chip, h_scroll, named, paint_cover, pill, shelf_header, shelf_header_ext, track_row, video_card};
-use super::{dialogs, glyphs, integrations, lists, mini, nowplaying, palette, ratings, shell, sorts, storage, Action, App, Dialog, HomeRows, LibTab, Page, ProviderVerdicts, Selection};
+use super::{Action, App, Dialog, HomeRows, LibTab, Page, ProviderVerdicts, Selection};
 use crate::backend::{PlaylistSort, compact};
 use crate::model::{Card, ShelfKind, Target, Track};
 use crate::theme::{self, icon};

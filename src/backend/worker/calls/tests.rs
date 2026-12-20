@@ -1,6 +1,5 @@
 use super::*;
 
-use super::*;
 
 /// A call that rang here and whose end never arrived must not keep the account busy: the next
 /// offer would be refused at once, and the caller would hear one ring and the call drop.

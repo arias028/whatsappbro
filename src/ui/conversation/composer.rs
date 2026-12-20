@@ -1,27 +1,22 @@
-use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::collections::HashSet;
 
 use egui::{
-    Align, Align2, Color32, CornerRadius, Frame, Key, KeyboardShortcut, Layout, Margin, Modifiers,
+    Align, Color32, CornerRadius, Frame, Key, KeyboardShortcut, Layout, Margin, Modifiers,
     Rect, Sense, Stroke, Vec2, pos2, vec2,
 };
 
 use super::*;
-use crate::animation;
-use crate::app::{App, Conversation, JumpHighlight, KeyScroll, LinkPreviewState, RowHeight};
-use crate::geo::Spot;
+use crate::app::{App, LinkPreviewState};
 use crate::markup;
 use crate::model::{
-    Action, Chat, ChatActivity, ChatId, Content, Delivery, Dialog, LinkPreview, Media, MediaState,
-    Message, PickerTab, Scroll,
+    Action, Chat, ChatId, Dialog,
+    Message, PickerTab,
 };
 use crate::theme::{self, Icon, Palette};
-use crate::wallpaper;
 
-use super::super::focus::{self, Stop, TabStop};
+use super::super::focus::{Stop, TabStop};
 use super::super::widgets;
-use super::uploads::{strip_frame, strip_gap, suggestion_frame, STRIP_GAP, SUGGESTION_INSET, SUGGESTION_ROW_RADIUS};
+use super::uploads::{strip_frame, strip_gap, suggestion_frame, SUGGESTION_ROW_RADIUS};
 
 pub(super) fn standalone_trigger(text: &str, cursor: usize, trigger: char) -> Option<usize> {
     let cursor = text
@@ -1309,7 +1304,7 @@ pub(super) fn composer_plus_button(
             .line_segment([center - dir_v, center + dir_v], stroke);
     }
     #[cfg(any(test, feature = "demo"))]
-    super::focus::name_button(ui.ctx(), tooltip, response.id);
+    crate::ui::focus::name_button(ui.ctx(), tooltip, response.id);
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     if tooltip.is_empty() {
         response

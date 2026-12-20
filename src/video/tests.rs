@@ -1,6 +1,5 @@
 use super::*;
 
-use super::*;
 
 const SAMPLE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),

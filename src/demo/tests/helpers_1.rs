@@ -1,6 +1,5 @@
 use super::*;
 
-use super::samples::*;
 
 thread_local! {
     /// The folders of this test's apps, removed when the test's thread

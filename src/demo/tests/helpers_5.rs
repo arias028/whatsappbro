@@ -3,7 +3,7 @@ use super::*;
 #[cfg(test)]
 pub(super) mod upload_and_media_layout_tests {
     use super::{app, render};
-    use super::samples::*;
+    
 pub(super) use super::*;
 
     #[test]

@@ -107,7 +107,6 @@ use egui::epaint::text::FontsView;
 use egui::layers::ShapeIdx;
 use egui::{Color32, ColorImage, FontId, Galley, Mesh, Pos2, Rect, Shape, TextureHandle, TextureId, TextureOptions, Vec2, pos2, vec2};
 
-use super::{glyphs, nowplaying, ratings, shell};
 use crate::lyrics::{Line, Lyrics, Part, Sync, UnisonCredit};
 use crate::preset::{BlurScope, Fill, LyricStyle, ThemeCss, Weight};
 use crate::theme;
@@ -164,6 +163,7 @@ impl Bezier {
     }
 }
 pub const EASE: Bezier = Bezier(0.25, 0.1, 0.25, 1.0);
+#[cfg(test)]
 pub const EASE_IN: Bezier = Bezier(0.42, 0.0, 1.0, 1.0);
 pub const EASE_OUT: Bezier = Bezier(0.0, 0.0, 0.58, 1.0);
 pub const EASE_IN_OUT: Bezier = Bezier(0.42, 0.0, 0.58, 1.0);

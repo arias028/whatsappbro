@@ -1,23 +1,13 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::*;
-use crate::account::Account;
-use crate::audio::{Player, Recorder};
-use crate::backend::{Backend, Command, Event, LinkStatus, Refusal, Unsent, Waker};
-use crate::i18n::Locale;
-use crate::image_preview::PreviewState;
+use crate::backend::{Command, LinkStatus, Refusal, Unsent};
 use crate::model::{
-    AccountId, Action, Chat, ChatFilter, ChatId, ChatMedia, Contact, Content, Delivery, Dialog,
-    Gif, GifError, GifPage, InfoPanel, InfoView, Label, Media, MediaState, Message, Page, PickerTab,
-    Scroll, SidebarDisplayMode, StickerPack, StickerShelf, Toast, ToastKind,
+    AccountId, Action, Chat, ChatFilter, ChatId, ChatMedia, Content, Dialog, InfoPanel, InfoView, MediaState, Message, Page, PickerTab, StickerPack, StickerShelf,
 };
-use crate::nav::{History, Location};
-use crate::paths::AppDirs;
-use crate::settings::{AccountRoster, NotificationSound, Settings, ThemeChoice};
-use crate::single_instance::{ControlCommand, Guard};
-use crate::theme::{self, Palette};
+use crate::nav::Location;
 
 impl App {
     pub(super) fn prune_selection(&mut self) {

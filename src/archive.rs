@@ -320,7 +320,7 @@ impl MessageCopy {
 
 /// How a merge settles the reactions of a message it meets twice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Reactions {
+pub(super) enum Reactions {
     /// As the upsert left them: the kept row's, or the other copy's when
     /// the kept row has none. A privacy-id merge keeps this rule.
     Kept,

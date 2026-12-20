@@ -18,7 +18,6 @@ impl App {
         let discord_enabled = false;
         let discord_prefs = crate::discord::Prefs::default();
         let app_icon = crate::appicon::load(backend.data_dir());
-        let wgpu_renderer = crate::renderer::load(backend.data_dir()) == crate::renderer::Renderer::Wgpu;
         // Updates reinstall the shortcuts with the classic icon: always put ours back,
         // and keep the Start menu link pointing at this exe.
         crate::appicon::sync_shortcuts(app_icon, backend.data_dir());
@@ -258,8 +257,6 @@ impl App {
             storage: Default::default(),
             close_to_tray: !no_tray && get("close_to_tray").is_none_or(|v| v == "1"),
             mini_x11: get("mini_x11").is_some_and(|v| v == "1"),
-            launch_at_login: crate::autostart::enabled(),
-            wgpu_renderer,
             app_icon,
             tray: None,
             tray_registered_at: None,
@@ -398,6 +395,7 @@ impl App {
             forgetting: None,
             wheel: wheel::Glide::default(),
             np_open: false,
+            mini_bar_hidden_for: None,
             np_anim_visible: false,
             np_tab: if get("np_art").is_some_and(|v| v == "1") { NpTab::Art } else { NpTab::Lyrics },
             np_bg: get("np_bg").and_then(|v| crate::preset::BgMode::from_name(&v)),
@@ -432,8 +430,6 @@ impl App {
             signing_in: Default::default(),
             transfer: transfer_handle,
             xfer: Default::default(),
-            recognize: crate::recognize::Recognizer::new(),
-            recognizing: Default::default(),
             wayland: false,
             jam: Default::default(),
             jam_server: String::new(),
@@ -1067,6 +1063,11 @@ impl App {
 impl App {
     pub(crate) fn has_track(&self) -> bool {
         self.current().is_some()
+    }
+
+    pub(crate) fn has_mini_bar(&self) -> bool {
+        self.current()
+            .is_some_and(|track| self.mini_bar_hidden_for.as_deref() != Some(track.id.as_str()))
     }
 
     pub(crate) fn is_playing_or_buffering(&self) -> bool {

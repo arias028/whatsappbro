@@ -851,6 +851,7 @@ fn choose_faces(family: &SysFamily) -> Option<[Face; 3]> {
 }
 
 /// Linux dynamic font discovery helper. 
+#[cfg(target_os = "linux")]
 fn fc_match_face(query: &str, probe: char) -> Option<(std::path::PathBuf, u32)>{
     use skrifa::MetadataProvider;
     let output = std::process::Command::new("fc-match")
@@ -868,6 +869,7 @@ fn fc_match_face(query: &str, probe: char) -> Option<(std::path::PathBuf, u32)>{
     font.charmap().map(probe).is_some().then_some((path, idx))
 }
 
+#[cfg(target_os = "linux")]
 fn face_covers(path: &std::path::Path, index: u32, probe: char) -> bool {
     use skrifa::MetadataProvider;
     map(path)
@@ -1332,13 +1334,6 @@ mod tests {
         assert_eq!(sent(false), []);
         assert_eq!(sent(true), [egui::SystemTheme::Light]);
         assert_eq!(sent(true), []);
-    }
-
-    /// How far past the top a page goes while a finger pulls it down from there and holds.
-    #[cfg(not(target_os = "macos"))]
-    fn pulled_past_top(styled: bool) -> f32 {
-        let _ = styled;
-        0.0
     }
 
     #[test]

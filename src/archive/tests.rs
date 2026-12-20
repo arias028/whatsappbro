@@ -67,7 +67,6 @@ pub(crate) fn set_message_deletion_failure(archive: &super::Archive, fail: bool)
         "DROP TRIGGER reject_message_deletion"
     }).unwrap();
 }
-pub(super) use super::*;
 pub(super) use crate::model::Content;
 
 pub(crate) fn message(chat: &str, id: &str, timestamp: i64, from_me: bool) -> Message {

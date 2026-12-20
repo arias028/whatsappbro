@@ -383,7 +383,7 @@ pub(super) fn search_and_filters(app: &mut App, ui: &mut egui::Ui) {
 
 /// A button on the right of the chat list header's first row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum HeaderButton {
+pub(in crate::ui) enum HeaderButton {
     NewChat,
     NewCall,
     HideList,

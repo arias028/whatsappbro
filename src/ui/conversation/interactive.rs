@@ -1,28 +1,22 @@
-use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use egui::{
-    Align, Align2, Color32, CornerRadius, Frame, Key, KeyboardShortcut, Layout, Margin, Modifiers,
+    Align, CornerRadius, Frame, Layout, Margin,
     Rect, Sense, Stroke, Vec2, pos2, vec2,
 };
 
 use super::*;
-use crate::animation;
-use crate::app::{App, Conversation, JumpHighlight, KeyScroll, LinkPreviewState, RowHeight};
 use crate::geo::Spot;
 use crate::markup;
 use crate::model::{
-    Action, Chat, ChatActivity, ChatId, Content, Delivery, Dialog, LinkPreview, Media, MediaState,
-    Message, PickerTab, Scroll,
+    Action, Content, LinkPreview,
+    Message,
 };
 use crate::theme::{self, Icon, Palette};
-use crate::wallpaper;
 
-use super::super::focus::{self, Stop, TabStop};
+use super::super::focus::{self};
 use super::super::widgets;
 use super::bubbles::bubble_id;
-use super::bubble_parts::{CARD_WIDTH, LOCATION_CARD_WIDTH};
+use super::bubble_parts::LOCATION_CARD_WIDTH;
 use super::transcript::{interact_visible, View};
 
 pub(super) fn interactive_enabled(
