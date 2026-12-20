@@ -183,16 +183,49 @@ pub(super) fn pick_media_status(app: &mut App) {
     }
 }
 
+pub(super) fn ordered_author_reels(app: &App) -> Vec<AuthorReel> {
+    let (mine, recent, viewed) = grouped_reels(app);
+    let my_id = app.me.clone().unwrap_or_default();
+    let mut ordered = Vec::new();
+    if !mine.is_empty() && !my_id.is_empty() {
+        ordered.push(AuthorReel {
+            author: my_id,
+            author_name: app.me_name.clone(),
+            latest_ts: mine.last().map(|s| s.timestamp).unwrap_or(0),
+            items: mine,
+        });
+    }
+    ordered.extend(recent);
+    ordered.extend(viewed);
+    ordered
+}
+
 pub(super) fn open_viewer(app: &mut App, ctx: &egui::Context, author: ChatId, index: usize) {
+    let author_order = ordered_author_reels(app)
+        .into_iter()
+        .map(|reel| reel.author)
+        .collect();
+    open_viewer_with_order(app, ctx, author, index, author_order);
+}
+
+pub(super) fn open_viewer_with_order(
+    app: &mut App,
+    ctx: &egui::Context,
+    author: ChatId,
+    index: usize,
+    author_order: Vec<ChatId>,
+) {
     app.status_composer = None;
     app.actions.push(Action::StopStatusVideo);
     let now = ctx.input(|i| i.time);
     app.status_viewer = Some(StatusViewerState {
         author,
         index,
+        author_order,
         started_at: now,
         elapsed_before_pause: 0.0,
         paused: false,
+        was_paused: false,
         reply_text: String::new(),
         reply_sent_flash: None,
         video_started_id: None,

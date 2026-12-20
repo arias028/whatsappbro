@@ -31,6 +31,21 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
     if app.page == Page::Music || app.music_modal_open() {
         return;
     }
+    if app.status_viewer.is_some() || app.status_composer.is_some() {
+        if ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape)) {
+            if let Some(viewer) = app.status_viewer.as_mut()
+                && (viewer.menu_open || viewer.show_reactions)
+            {
+                viewer.menu_open = false;
+                viewer.show_reactions = false;
+            } else {
+                app.status_viewer = None;
+                app.status_composer = None;
+                app.actions.push(Action::StopStatusVideo);
+            }
+        }
+        return;
+    }
     let editing_text = ctx.text_edit_focused();
     let find = find_action(app);
     let archive = archive_action(app);
@@ -322,16 +337,6 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
             actions.push(Action::CloseChat);
         } else if app.page == Page::Ai && super::narrow(ctx) && app.ai_bot_picked() {
             actions.push(Action::CloseChat);
-        } else if app.page == Page::Status && (app.status_viewer.is_some() || app.status_composer.is_some()) {
-            if let Some(viewer) = app.status_viewer.as_mut()
-                && (viewer.menu_open || viewer.show_reactions)
-            {
-                viewer.menu_open = false;
-                viewer.show_reactions = false;
-            } else {
-                app.status_viewer = None;
-                app.status_composer = None;
-            }
         } else if matches!(app.page, Page::Settings | Page::Calls | Page::Status | Page::Ai) {
             actions.push(Action::Open(Page::Chats));
         } else if search_focused || !app.search.is_empty() {

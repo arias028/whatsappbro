@@ -164,11 +164,12 @@ pub(super) fn unwrap_status_message<'a>(message: &'a wa::Message) -> &'a wa::Mes
 }
 
 /// Whether `message` (at any wrapper layer) carries a dual-upload HD/HEVC copy
-/// of a photo or video status whose standard copy is already a separate status.
+/// or motion-photo video clip whose primary photo/standard copy is already a
+/// separate status.
 fn is_hd_status(message: &wa::Message) -> bool {
     let mut current = message;
     for _ in 0..8 {
-        if super::hd_copy(current) {
+        if super::hd_copy(current) || super::motion_photo_child(current) {
             return true;
         }
         let Some(next) = unwrap_status_step(current) else {
@@ -456,25 +457,31 @@ impl Worker {
 
     /// Downloads the encrypted photo or video for a status update into the cache.
     pub(super) fn download_status_media(&mut self, id: String) {
-        let Some(client) = self.connected_client() else {
-            return;
-        };
         let Ok(Some(mut item)) = self.archive.status_by_id(&id) else {
             return;
         };
-        if let Some(media) = item.content.media_mut() {
-            if media.path.as_ref().is_some_and(|p| p.exists()) {
-                return;
-            }
-            media.state = MediaState::Downloading;
-            self.emit(Event::StatusUpdated(item.clone()));
-        } else {
+        let Some(media) = item.content.media() else {
+            return;
+        };
+        if media.path.as_ref().is_some_and(|p| p.exists()) {
             return;
         }
+        let fail = |this: &Self, mut item: StatusItem, reason: &str| {
+            if let Some(media) = item.content.media_mut() {
+                media.state = MediaState::Failed(reason.to_owned());
+            }
+            this.emit(Event::StatusUpdated(item));
+        };
+        let Some(client) = self.connected_client() else {
+            fail(self, item, "offline");
+            return;
+        };
         let Ok(Some(raw)) = self.archive.status_raw(&id) else {
+            fail(self, item, "missing raw");
             return;
         };
         let Ok(message) = wa::Message::decode_from_slice(&raw) else {
+            fail(self, item, "invalid media");
             return;
         };
         let base = unwrap_status_message(&message);
@@ -499,8 +506,13 @@ impl Worker {
                     audio.mimetype.clone().unwrap_or_else(|| "audio/ogg".into()),
                 )
             } else {
+                fail(self, item, "unsupported media");
                 return;
             };
+        if let Some(media) = item.content.media_mut() {
+            media.state = MediaState::Downloading;
+            self.emit(Event::StatusUpdated(item));
+        }
         let dir = self.dirs.media_cache_dir();
         let path = media_path(&dir, "status@broadcast", &id, &mime, None);
         let commands = self.commands.clone();

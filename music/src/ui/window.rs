@@ -225,10 +225,11 @@ impl App {
             }
         }
 
-        // Content row cleanly inset and vertically centered beneath the progress hairline.
+        // Content row cleanly inset and vertically centered beneath the progress hairline,
+        // leaving room on the top-right for the compact hide button.
         let content = egui::Rect::from_min_max(
             egui::pos2(bar_rect.left() + 14.0, bar_rect.top() + 5.0),
-            egui::pos2(bar_rect.right() - 14.0, bar_rect.bottom() - 2.0),
+            egui::pos2(bar_rect.right() - 22.0, bar_rect.bottom() - 2.0),
         );
         let cy = content.center().y;
 

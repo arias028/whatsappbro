@@ -187,6 +187,26 @@ impl App {
                 }
             }
             Event::StatusRemoved(id) => {
+                let removed = self.statuses.iter().find(|s| s.id == id).cloned();
+                let removed_idx = removed.as_ref().and_then(|removed| {
+                    self.statuses
+                        .iter()
+                        .filter(|s| s.author == removed.author)
+                        .position(|s| s.id == id)
+                });
+                if let (Some(removed), Some(pos)) = (removed.as_ref(), removed_idx)
+                    && let Some(viewer) = self.status_viewer.as_mut()
+                    && viewer.author == removed.author
+                {
+                    if pos < viewer.index {
+                        viewer.index -= 1;
+                    } else if pos == viewer.index {
+                        viewer.video_started_id = None;
+                        viewer.video_had_session = false;
+                        viewer.elapsed_before_pause = 0.0;
+                        self.actions.push(Action::StopStatusVideo);
+                    }
+                }
                 self.statuses.retain(|s| s.id != id);
             }
             Event::StatusPrivacy(privacy) => {

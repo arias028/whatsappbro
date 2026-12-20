@@ -3,31 +3,29 @@ use super::*;
 pub(super) fn show_viewer_fullscreen(app: &mut App, ui: &mut egui::Ui, window: Rect) {
     let palette = app.palette;
     let ctx = ui.ctx().clone();
-    let (mine, recent, viewed) = grouped_reels(app);
-    let my_id = app.me.clone().unwrap_or_default();
-
-    // Build ordered author list for seamless next/prev author transitions
-    let mut ordered_reels: Vec<AuthorReel> = Vec::new();
-    if !mine.is_empty() && !my_id.is_empty() {
-        ordered_reels.push(AuthorReel {
-            author: my_id.clone(),
-            author_name: app.me_name.clone(),
-            latest_ts: mine.last().map(|s| s.timestamp).unwrap_or(0),
-            items: mine,
-        });
-    }
-    ordered_reels.extend(recent);
-    ordered_reels.extend(viewed);
-
     let Some(mut viewer) = app.status_viewer.clone() else {
         return;
     };
+
+    // Preserve the author order captured when the viewer opened so viewing the
+    // last unviewed item of an author in Recent advances to the next Recent
+    // author instead of jumping into Viewed.
+    let mut available = ordered_author_reels(app);
+    let mut ordered_reels: Vec<AuthorReel> = Vec::with_capacity(available.len());
+    for author_id in &viewer.author_order {
+        if let Some(pos) = available.iter().position(|r| r.author == *author_id) {
+            ordered_reels.push(available.remove(pos));
+        }
+    }
+    ordered_reels.extend(available);
     let Some(reel_pos) = ordered_reels.iter().position(|r| r.author == viewer.author) else {
+        app.actions.push(Action::StopStatusVideo);
         app.status_viewer = None;
         return;
     };
     let reel = &ordered_reels[reel_pos];
     if reel.items.is_empty() {
+        app.actions.push(Action::StopStatusVideo);
         app.status_viewer = None;
         return;
     }
@@ -45,7 +43,7 @@ pub(super) fn show_viewer_fullscreen(app: &mut App, ui: &mut egui::Ui, window: R
     }
     if let Some(media) = current.content.media()
         && matches!(media.state, MediaState::Idle)
-        && media.path.is_none()
+        && media.path.as_ref().is_none_or(|p| !p.exists())
     {
         app.actions.push(Action::DownloadStatusMedia {
             id: current.id.clone(),
@@ -54,9 +52,21 @@ pub(super) fn show_viewer_fullscreen(app: &mut App, ui: &mut egui::Ui, window: R
 
     // Inline auto-play video handling
     let now = ctx.input(|i| i.time);
-    let reply_focused = ui.memory(|m| m.focused().is_some());
+    let reply_focused = ctx.text_edit_focused();
     let menu_open = viewer.menu_open || viewer.show_reactions || egui::Popup::is_any_open(&ctx);
-    let effectively_paused = viewer.paused || reply_focused || menu_open;
+    let image_loading = matches!(
+        &current.content,
+        Content::Image { media, .. } if media.path.as_ref().is_none_or(|p| !p.exists())
+    );
+    let effectively_paused = viewer.paused || reply_focused || menu_open || image_loading;
+    if effectively_paused && !viewer.was_paused {
+        viewer.elapsed_before_pause =
+            (viewer.elapsed_before_pause + (now - viewer.started_at).max(0.0)).min(AUTO_ADVANCE_SECS);
+        viewer.was_paused = true;
+    } else if !effectively_paused && viewer.was_paused {
+        viewer.started_at = now;
+        viewer.was_paused = false;
+    }
 
     let video_path = match &current.content {
         Content::Video { media, .. } => media.path.as_ref().filter(|p| p.exists()).cloned(),
@@ -119,14 +129,20 @@ pub(super) fn show_viewer_fullscreen(app: &mut App, ui: &mut egui::Ui, window: R
             0.0
         }
     } else {
-        if !effectively_paused {
-            if elapsed >= AUTO_ADVANCE_SECS {
-                step_delta = 1;
-            } else {
-                ctx.request_repaint_after(std::time::Duration::from_millis(33));
+        if image_loading {
+            viewer.started_at = now;
+            viewer.elapsed_before_pause = 0.0;
+            0.0
+        } else {
+            if !effectively_paused {
+                if elapsed >= AUTO_ADVANCE_SECS {
+                    step_delta = 1;
+                } else {
+                    ctx.request_repaint_after(std::time::Duration::from_millis(33));
+                }
             }
+            (elapsed / AUTO_ADVANCE_SECS).clamp(0.0, 1.0) as f32
         }
-        (elapsed / AUTO_ADVANCE_SECS).clamp(0.0, 1.0) as f32
     };
 
     if !reply_focused && !menu_open {
@@ -595,10 +611,12 @@ pub(super) fn show_viewer_fullscreen(app: &mut App, ui: &mut egui::Ui, window: R
                                 if reel.items.len() <= 1 {
                                     close = true;
                                 } else {
+                                    app.actions.push(Action::StopStatusVideo);
                                     step_delta = 0;
                                     viewer.index = viewer.index.saturating_sub(1);
                                     viewer.started_at = now;
                                     viewer.elapsed_before_pause = 0.0;
+                                    viewer.was_paused = false;
                                     viewer.video_started_id = None;
                                     viewer.video_had_session = false;
                                 }
@@ -674,17 +692,18 @@ pub(super) fn show_viewer_fullscreen(app: &mut App, ui: &mut egui::Ui, window: R
 
     // Apply pause toggle
     if toggle_pause {
+        viewer.paused = !viewer.paused;
         if viewer.paused {
-            viewer.paused = false;
-            viewer.started_at = now;
-            if is_video {
-                app.actions.push(Action::SetStatusVideoPaused(false));
-            }
-        } else {
             viewer.elapsed_before_pause = elapsed;
-            viewer.paused = true;
+            viewer.was_paused = true;
             if is_video {
                 app.actions.push(Action::SetStatusVideoPaused(true));
+            }
+        } else {
+            viewer.started_at = now;
+            viewer.was_paused = false;
+            if is_video {
+                app.actions.push(Action::SetStatusVideoPaused(false));
             }
         }
     }
@@ -702,6 +721,7 @@ pub(super) fn show_viewer_fullscreen(app: &mut App, ui: &mut egui::Ui, window: R
             viewer.started_at = now;
             viewer.elapsed_before_pause = 0.0;
             viewer.paused = false;
+            viewer.was_paused = false;
             viewer.video_started_id = None;
             viewer.video_had_session = false;
             viewer.show_reactions = false;
@@ -711,7 +731,13 @@ pub(super) fn show_viewer_fullscreen(app: &mut App, ui: &mut egui::Ui, window: R
         } else if reel_pos + 1 < ordered_reels.len() {
             let next_reel = &ordered_reels[reel_pos + 1];
             let next_idx = next_reel.items.iter().position(|s| !s.viewed).unwrap_or(0);
-            open_viewer(app, &ctx, next_reel.author.clone(), next_idx);
+            open_viewer_with_order(
+                app,
+                &ctx,
+                next_reel.author.clone(),
+                next_idx,
+                viewer.author_order,
+            );
         } else {
             app.status_viewer = None;
         }
@@ -722,6 +748,7 @@ pub(super) fn show_viewer_fullscreen(app: &mut App, ui: &mut egui::Ui, window: R
             viewer.started_at = now;
             viewer.elapsed_before_pause = 0.0;
             viewer.paused = false;
+            viewer.was_paused = false;
             viewer.video_started_id = None;
             viewer.video_had_session = false;
             viewer.show_reactions = false;
@@ -730,15 +757,17 @@ pub(super) fn show_viewer_fullscreen(app: &mut App, ui: &mut egui::Ui, window: R
             app.status_viewer = Some(viewer);
         } else if reel_pos > 0 {
             let prev_reel = &ordered_reels[reel_pos - 1];
-            open_viewer(
+            open_viewer_with_order(
                 app,
                 &ctx,
                 prev_reel.author.clone(),
                 prev_reel.items.len().saturating_sub(1),
+                viewer.author_order,
             );
         } else {
             viewer.started_at = now;
             viewer.elapsed_before_pause = 0.0;
+            viewer.was_paused = false;
             viewer.video_started_id = None;
             viewer.video_had_session = false;
             app.status_viewer = Some(viewer);

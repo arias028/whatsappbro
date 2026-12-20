@@ -275,6 +275,11 @@ impl App {
                 self.backend.send(Command::MarkStatusViewed { author, id });
             }
             Action::DownloadStatusMedia { id } => {
+                if let Some(item) = self.statuses.iter_mut().find(|s| s.id == id)
+                    && let Some(media) = item.content.media_mut()
+                {
+                    media.state = MediaState::Downloading;
+                }
                 self.backend.send(Command::DownloadStatusMedia { id });
             }
             Action::PostTextStatus {

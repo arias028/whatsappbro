@@ -266,8 +266,13 @@ pub(super) fn sticker_audio_of(sticker: &wa::message::StickerMessage) -> Option<
 /// arrives wrapped, and WhatsApp keeps it for the phone, so a linked device
 /// shows a placeholder instead of an attachment that cannot be fetched.
 pub(super) fn classify(message: &wa::Message) -> Option<Content> {
-    if is_hd_message(message) {
+    if is_hd_message(message) || motion_photo_child(message) {
         return None;
+    }
+    if message.associated_child_message.is_set() {
+        return Some(Content::Unsupported {
+            what: "message".to_owned(),
+        });
     }
     let content = classify_base(message.get_base_message())?;
     // Interactive messages travel in the same wrapper, so only media turns

@@ -177,9 +177,13 @@ pub struct Account {
 pub struct StatusViewerState {
     pub author: ChatId,
     pub index: usize,
+    /// Snapshot of the author list order when the viewer was opened so marking
+    /// an author's last status viewed does not jump into the Viewed section.
+    pub author_order: Vec<ChatId>,
     pub started_at: f64,
     pub elapsed_before_pause: f64,
     pub paused: bool,
+    pub was_paused: bool,
     pub reply_text: String,
     pub reply_sent_flash: Option<f64>,
     pub video_started_id: Option<String>,
