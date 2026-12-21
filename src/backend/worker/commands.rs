@@ -736,13 +736,18 @@ impl Worker {
             Command::SaveAttachmentAs { source, name } => {
                 let events = self.events.clone();
                 let waker = self.waker.clone();
+                let configured_downloads = self.download_folder.clone();
                 tokio::task::spawn_blocking(move || {
                     let mut dialog = rfd::FileDialog::new()
                         .set_title("Save attachment")
                         .set_file_name(&name);
-                    if let Some(downloads) = directories::UserDirs::new()
-                        .and_then(|dirs| dirs.download_dir().map(Path::to_path_buf))
-                    {
+                    let downloads = configured_downloads
+                        .filter(|dir| dir.is_dir())
+                        .or_else(|| {
+                            directories::UserDirs::new()
+                                .and_then(|dirs| dirs.download_dir().map(Path::to_path_buf))
+                        });
+                    if let Some(downloads) = downloads {
                         dialog = dialog.set_directory(downloads);
                     }
                     // Cancelling the dialog saves nothing and says nothing.
