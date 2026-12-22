@@ -6,9 +6,155 @@
 //! is the path for everyone except signed-in Premium accounts (see `webmusic.rs`).
 //! Mirrors yt-dlp's `visionos` client definition; update together if YouTube changes it.
 
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
+
 use serde_json::{Value, json};
 
 pub const UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+const ANDROID_VR_UA: &str = "com.google.android.apps.youtube.vr.pico/1.73.21 (Linux; U; Android 10; A8110 Build/QKQ1) gzip";
+const IOS_UA: &str = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)";
+const TVHTML5_UA: &str = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version";
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+enum PlayerClient {
+    VisionOs,
+    AndroidVr,
+    Ios,
+    TvHtml5,
+}
+
+const CLIENT_ORDER: [PlayerClient; 4] = [
+    PlayerClient::VisionOs,
+    PlayerClient::AndroidVr,
+    PlayerClient::Ios,
+    PlayerClient::TvHtml5,
+];
+const CLIENT_COOLDOWN: Duration = Duration::from_secs(10 * 60);
+
+static CLIENT_STATE: LazyLock<Mutex<ClientState>> = LazyLock::new(|| Mutex::new(ClientState::default()));
+
+#[derive(Default)]
+struct ClientState {
+    last_ok: Option<PlayerClient>,
+    failed_at: HashMap<PlayerClient, Instant>,
+}
+
+impl PlayerClient {
+    fn ua(self) -> &'static str {
+        match self {
+            Self::VisionOs => UA,
+            Self::AndroidVr => ANDROID_VR_UA,
+            Self::Ios => IOS_UA,
+            Self::TvHtml5 => TVHTML5_UA,
+        }
+    }
+
+    fn header_name(self) -> &'static str {
+        match self {
+            Self::VisionOs => "101",
+            Self::AndroidVr => "28",
+            Self::Ios => "5",
+            Self::TvHtml5 => "7",
+        }
+    }
+
+    fn version(self) -> &'static str {
+        match self {
+            Self::VisionOs => "1.02",
+            Self::AndroidVr => "1.73.21",
+            Self::Ios => "20.10.4",
+            Self::TvHtml5 => "7.20250319.10.00",
+        }
+    }
+
+    fn client_json(self, visitor_data: &str) -> Value {
+        match self {
+            Self::VisionOs => json!({
+                "clientName": "VISIONOS",
+                "clientVersion": self.version(),
+                "deviceMake": "Apple",
+                "deviceModel": "RealityDevice17,1",
+                "userAgent": self.ua(),
+                "osName": "visionOS",
+                "osVersion": "26.5.23O471",
+                "hl": "en",
+                "gl": "US",
+                "visitorData": visitor_data,
+            }),
+            Self::AndroidVr => json!({
+                "clientName": "ANDROID_VR",
+                "clientVersion": self.version(),
+                "deviceMake": "Pico",
+                "deviceModel": "A8110",
+                "userAgent": self.ua(),
+                "osName": "Android",
+                "osVersion": "10",
+                "androidSdkVersion": 29,
+                "hl": "en",
+                "gl": "US",
+                "visitorData": visitor_data,
+            }),
+            Self::Ios => json!({
+                "clientName": "IOS",
+                "clientVersion": self.version(),
+                "deviceMake": "Apple",
+                "deviceModel": "iPhone16,2",
+                "userAgent": self.ua(),
+                "osName": "iPhone",
+                "osVersion": "18.3.2.22D82",
+                "hl": "en",
+                "gl": "US",
+                "visitorData": visitor_data,
+            }),
+            Self::TvHtml5 => json!({
+                "clientName": "TVHTML5",
+                "clientVersion": self.version(),
+                "userAgent": self.ua(),
+                "hl": "en",
+                "gl": "US",
+                "visitorData": visitor_data,
+            }),
+        }
+    }
+}
+
+fn client_order() -> Vec<PlayerClient> {
+    let now = Instant::now();
+    let mut state = CLIENT_STATE.lock().unwrap();
+    state.failed_at.retain(|_, t| now.duration_since(*t) < CLIENT_COOLDOWN);
+    let mut ready = Vec::with_capacity(CLIENT_ORDER.len());
+    let mut cooled = Vec::new();
+    if let Some(last) = state.last_ok
+        && !state.failed_at.contains_key(&last)
+    {
+        ready.push(last);
+    }
+    for c in CLIENT_ORDER {
+        if ready.contains(&c) {
+            continue;
+        }
+        if state.failed_at.contains_key(&c) {
+            cooled.push(c);
+        } else {
+            ready.push(c);
+        }
+    }
+    ready.extend(cooled);
+    ready
+}
+
+fn mark_client_ok(client: PlayerClient) {
+    let mut state = CLIENT_STATE.lock().unwrap();
+    state.last_ok = Some(client);
+    state.failed_at.remove(&client);
+}
+
+fn mark_client_failed(client: PlayerClient) {
+    let mut state = CLIENT_STATE.lock().unwrap();
+    state.failed_at.insert(client, Instant::now());
+}
 
 pub struct Stream {
     pub url: String,
@@ -18,6 +164,7 @@ pub struct Stream {
     pub loudness_db: Option<f32>,
     /// Opus in WebM; otherwise AAC in MP4.
     pub opus: bool,
+    pub user_agent: String,
 }
 
 /// A format's loudness relative to YouTube's target, falling back to the track-level
@@ -68,25 +215,40 @@ pub async fn album_queue(http: &reqwest::Client, playlist_id: &str) -> anyhow::R
 }
 
 /// `opus`: Opus (itag 251, about 130-160 kbps) when the song has it, else AAC.
+/// Falls back across InnerTube clients (`VISIONOS`, `ANDROID_VR`, `IOS`, `TVHTML5`)
+/// with per-client cooldowns (matching ArchiveTune's `buildStreamClientOrder`).
 pub async fn audio_stream(http: &reqwest::Client, video_id: &str, visitor_data: &str, opus: bool) -> anyhow::Result<Stream> {
-    let resp = player(http, video_id, visitor_data).await?;
-    // Opus in WebM (251) when asked for; AAC-LC in MP4 (140), HE-AAC (139) as fallbacks.
-    let formats = resp["streamingData"]["adaptiveFormats"].as_array().map(Vec::as_slice).unwrap_or_default();
     let itags: &[u64] = if opus { &[251, 140, 139] } else { &[140, 139] };
-    itags
-        .iter()
-        .find_map(|itag| {
+    let mut last_err = None;
+    for client in client_order() {
+        let resp = match player_with(http, client, video_id, visitor_data).await {
+            Ok(resp) => resp,
+            Err(e) => {
+                mark_client_failed(client);
+                last_err = Some(e);
+                continue;
+            }
+        };
+        let formats = resp["streamingData"]["adaptiveFormats"].as_array().map(Vec::as_slice).unwrap_or_default();
+        if let Some(stream) = itags.iter().find_map(|itag| {
             let f = formats.iter().find(|f| f["itag"] == *itag)?;
-            log::info!("visionOS: {video_id} itag {itag} ({} kbps)", f["averageBitrate"].as_u64().or(f["bitrate"].as_u64()).unwrap_or(0) / 1000);
+            log::info!("{client:?}: {video_id} itag {itag} ({} kbps)", f["averageBitrate"].as_u64().or(f["bitrate"].as_u64()).unwrap_or(0) / 1000);
             Some(Stream {
                 url: f["url"].as_str()?.to_owned(),
                 size: f["contentLength"].as_str()?.parse().ok()?,
                 duration_ms: f["approxDurationMs"].as_str().and_then(|d| d.parse().ok()).unwrap_or(0),
                 loudness_db: loudness(&resp, f),
                 opus: *itag == 251,
+                user_agent: client.ua().to_owned(),
             })
-        })
-        .ok_or_else(|| anyhow::anyhow!("no audio stream in visionOS player response"))
+        }) {
+            mark_client_ok(client);
+            return Ok(stream);
+        }
+        mark_client_failed(client);
+        last_err = Some(anyhow::anyhow!("no unciphered audio stream in {client:?} player response"));
+    }
+    Err(last_err.unwrap_or_else(|| anyhow::anyhow!("all InnerTube clients failed")))
 }
 
 /// The AAC stream as HLS segments: what plays where YouTube cuts the visionOS player's
@@ -101,7 +263,7 @@ pub struct HlsStream {
 /// HLS audio: itag 234, the AAC-LC of itag 140. (233, HE-AAC, needs SBR, which
 /// Symphonia's decoder doesn't do.)
 pub async fn hls_audio(http: &reqwest::Client, video_id: &str, visitor_data: &str) -> anyhow::Result<HlsStream> {
-    let resp = player(http, video_id, visitor_data).await?;
+    let resp = player_with(http, PlayerClient::VisionOs, video_id, visitor_data).await?;
     let master_url = resp["streamingData"]["hlsManifestUrl"].as_str().ok_or_else(|| anyhow::anyhow!("no HLS manifest in visionOS player response"))?;
     let get = |url: String| async move {
         let r = http.get(url).header("User-Agent", UA).timeout(std::time::Duration::from_secs(8)).send().await?.error_for_status()?;
@@ -171,34 +333,23 @@ fn pick_video(formats: &[Value], max_height: u64) -> Option<VideoStream> {
 }
 
 pub async fn video_stream(http: &reqwest::Client, video_id: &str, visitor_data: &str, max_height: u64) -> anyhow::Result<VideoStream> {
-    let resp = player(http, video_id, visitor_data).await?;
+    let resp = player_with(http, PlayerClient::VisionOs, video_id, visitor_data).await?;
     let formats = resp["streamingData"]["adaptiveFormats"].as_array().map(Vec::as_slice).unwrap_or_default();
     pick_video(formats, max_height).ok_or_else(|| anyhow::anyhow!("no H.264 video in visionOS player response"))
 }
 
-async fn player(http: &reqwest::Client, video_id: &str, visitor_data: &str) -> anyhow::Result<Value> {
+async fn player_with(http: &reqwest::Client, client: PlayerClient, video_id: &str, visitor_data: &str) -> anyhow::Result<Value> {
     let body = json!({
-        "context": {"client": {
-            "clientName": "VISIONOS",
-            "clientVersion": "1.02",
-            "deviceMake": "Apple",
-            "deviceModel": "RealityDevice17,1",
-            "userAgent": UA,
-            "osName": "visionOS",
-            "osVersion": "26.5.23O471",
-            "hl": "en",
-            "gl": "US",
-            "visitorData": visitor_data,
-        }},
+        "context": {"client": client.client_json(visitor_data)},
         "videoId": video_id,
         "contentCheckOk": true,
         "racyCheckOk": true,
     });
     let resp: Value = http
         .post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
-        .header("User-Agent", UA)
-        .header("X-YouTube-Client-Name", "101")
-        .header("X-YouTube-Client-Version", "1.02")
+        .header("User-Agent", client.ua())
+        .header("X-YouTube-Client-Name", client.header_name())
+        .header("X-YouTube-Client-Version", client.version())
         .header("X-Goog-Visitor-Id", visitor_data)
         .header("Origin", "https://www.youtube.com")
         .timeout(std::time::Duration::from_secs(8))

@@ -783,14 +783,15 @@ impl Backend {
         let from = song.as_ref().map_or(seed.as_str(), |s| &s.id);
         let artist = song.as_ref().or(song_of.as_ref()).and_then(|t| t.artists.iter().find_map(|a| a.id.clone()));
         let api = &*self.api;
+        let auth = api.account().is_some();
         let mut best: Vec<Track> = Vec::new();
         let mut failure = None;
         for source in 0..3 {
             let fetched: anyhow::Result<Vec<Track>> = match source {
-                0 => ytm::radio(api, from, false, RADIO_FETCH).await,
-                1 => ytm::up_next(api, from, false, RADIO_FETCH).await,
+                0 => ytm::radio(api, from, auth, RADIO_FETCH).await,
+                1 => ytm::up_next(api, from, auth, RADIO_FETCH).await,
                 _ => match artist.as_deref() {
-                    Some(id) => ytm::artist(api, id, false).await.map(|p| p.top),
+                    Some(id) => ytm::artist(api, id, auth).await.map(|p| p.top),
                     None => Ok(Vec::new()),
                 },
             };
@@ -803,11 +804,9 @@ impl Backend {
             };
             // the seed is playing already, or about to
             tracks.retain(|t| t.id != from && t.id != seed);
-            tracks = if source == 2 || !autoplay {
-                crate::recommend::user_radio(tracks, &taste)
-            } else {
-                crate::recommend::queue_radio(tracks, &taste, 2, &mut crate::recommend::Rng::new())
-            };
+            // Preserve YouTube Music's seed-relevant order (like ArchiveTune)
+            // instead of re-ranking autoplay with global taste across genres.
+            tracks = crate::recommend::user_radio(tracks, &taste);
             if tracks.len() > best.len() {
                 best = tracks;
             }

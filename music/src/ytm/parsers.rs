@@ -61,8 +61,23 @@ pub(super) fn panel_page(panel: &Value) -> (Vec<(Track, bool)>, Option<String>) 
             Some((panel_item(r)?, is_video(r)))
         })
         .collect();
-    let token = panel["continuations"][0]["nextRadioContinuationData"]["continuation"].as_str().map(str::to_owned);
+    let token = panel["continuations"][0]["nextRadioContinuationData"]["continuation"]
+        .as_str()
+        .or_else(|| panel["continuations"][0]["nextContinuationData"]["continuation"].as_str())
+        .map(str::to_owned);
     (tracks, token)
+}
+
+/// Extracts the automix radio `(playlistId, params)` from `automixPreviewVideoRenderer`
+/// when `next` returns only the current track plus an automix entry.
+pub(super) fn panel_automix(panel: &Value) -> Option<(String, Option<String>)> {
+    arr(&panel["contents"]).iter().find_map(|i| {
+        let ep = &i["automixPreviewVideoRenderer"]["content"]["automixPlaylistVideoRenderer"]
+            ["navigationEndpoint"]["watchPlaylistEndpoint"];
+        let playlist_id = ep["playlistId"].as_str().filter(|s| !s.is_empty())?.to_owned();
+        let params = ep["params"].as_str().filter(|s| !s.is_empty()).map(str::to_owned);
+        Some((playlist_id, params))
+    })
 }
 
 pub struct Charts {

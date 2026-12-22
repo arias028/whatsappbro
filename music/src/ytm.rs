@@ -246,12 +246,24 @@ pub(super) async fn search_as(api: &Api, query: &str, filter: Filter, auth: bool
     // Rows are taken out of the response rather than cloned: a search fans out over six
     // filters at once, and each row's JSON is deep.
     let mut rows = Vec::new();
+    let mut token = None;
     if let Some(sections) = sections.as_array_mut() {
         for s in sections {
+            if token.is_none() {
+                token = s["musicShelfRenderer"]["continuations"][0]["nextContinuationData"]["continuation"]
+                    .as_str()
+                    .map(str::to_owned);
+            }
             if let Some(contents) = s["musicShelfRenderer"]["contents"].as_array_mut() {
                 rows.append(contents);
             }
         }
+    }
+    if let Some(token) = token
+        && let Ok(mut next) = api.call("search", json!({ "continuation": token }), auth).await
+        && let Some(contents) = next["continuationContents"]["musicShelfContinuation"]["contents"].as_array_mut()
+    {
+        rows.append(contents);
     }
     Ok(rows)
 }
@@ -1170,19 +1182,33 @@ pub(super) fn first_string(v: &Value, key: &str) -> Option<String> {
     }
 }
 pub async fn radio(api: &Api, video_id: &str, auth: bool, limit: usize) -> anyhow::Result<Vec<Track>> {
-    radio_playlist(api, &format!("RDAMVM{video_id}"), auth, limit).await
+    radio_playlist_for(api, Some(video_id), &format!("RDAMVM{video_id}"), None, auth, limit).await
 }
 /// A radio's queue, whatever seeded it — a song's (`RDAMVM…`) or an artist's
 /// (`RDATAR…`). The same `next` panel, the same paging; Home's "More like" rows
 /// grow from the artist ones.
 pub async fn radio_playlist(api: &Api, playlist_id: &str, auth: bool, limit: usize) -> anyhow::Result<Vec<Track>> {
-    let body = json!({
+    radio_playlist_for(api, None, playlist_id, None, auth, limit).await
+}
+
+async fn radio_playlist_for(
+    api: &Api,
+    video_id: Option<&str>,
+    playlist_id: &str,
+    params: Option<&str>,
+    auth: bool,
+    limit: usize,
+) -> anyhow::Result<Vec<Track>> {
+    let mut body = json!({
         "playlistId": playlist_id,
-        "params": "wAEB8gECeAE%3D",
+        "params": params.unwrap_or("wAEB8gECeAE%3D"),
         "enablePersistentPlaylistPanel": true,
         "isAudioOnly": true,
         "tunerSettingValue": "AUTOMIX_SETTING_NORMAL",
     });
+    if let Some(vid) = video_id {
+        body["videoId"] = json!(vid);
+    }
     let v = api.call("next", body, auth).await?;
     let panel = &v["contents"]["singleColumnMusicWatchNextResultsRenderer"]["tabbedRenderer"]["watchNextTabbedResultsRenderer"]["tabs"][0]
         ["tabRenderer"]["content"]["musicQueueRenderer"]["content"]["playlistPanelRenderer"];
@@ -1201,16 +1227,21 @@ pub async fn radio_playlist(api: &Api, playlist_id: &str, auth: bool, limit: usi
     Ok(radio_tracks(&items).cloned().collect())
 }
 /// The mix YouTube itself lines up after `video_id` — the watch page's up-next
-/// panel, not a radio asked of it: the second source when a radio comes back
-/// thin or not at all, the way Mochy's infinite queue falls through to related
-/// songs. A signed-out session sometimes answers with an empty panel; that is
-/// the next source's cue.
+/// panel, following `automixPreviewVideoRenderer` when present (ArchiveTune's
+/// `followAutomixPreview`).
 pub async fn up_next(api: &Api, video_id: &str, auth: bool, limit: usize) -> anyhow::Result<Vec<Track>> {
-    let body = json!({ "videoId": video_id, "isAudioOnly": true });
+    let body = json!({ "videoId": video_id, "isAudioOnly": true, "enablePersistentPlaylistPanel": true });
     let v = api.call("next", body, auth).await?;
     let panel = &v["contents"]["singleColumnMusicWatchNextResultsRenderer"]["tabbedRenderer"]["watchNextTabbedResultsRenderer"]["tabs"][0]
         ["tabRenderer"]["content"]["musicQueueRenderer"]["content"]["playlistPanelRenderer"];
     let (mut items, mut token) = panel_page(panel);
+    if radio_tracks(&items).count() <= 1 && token.is_none()
+        && let Some((automix_pl, automix_params)) = panel_automix(panel)
+        && let Ok(more) = radio_playlist_for(api, Some(video_id), &automix_pl, automix_params.as_deref(), auth, limit).await
+        && !more.is_empty()
+    {
+        return Ok(more);
+    }
     while radio_tracks(&items).count() < limit {
         let Some(t) = token.take() else { break };
         let body = json!({ "continuation": t, "isAudioOnly": true });

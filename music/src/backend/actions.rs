@@ -726,7 +726,23 @@ impl Backend {
             selection: None,
         };
         Ok(match source {
-            Source::VisionOs => plain(self.visionos_stream(video_id, format == stream::Format::Opus).await?, innertube::UA),
+            Source::VisionOs => {
+                let s = self.visionos_stream(video_id, format == stream::Format::Opus).await?;
+                let ua = s.user_agent.clone();
+                ResolvedStream {
+                    media: stream::Media::File(s.url),
+                    starts: None,
+                    size: s.size,
+                    duration_ms: s.duration_ms,
+                    user_agent: ua,
+                    loudness_db: s.loudness_db,
+                    format: stream::Format::from_opus(s.opus),
+                    info: None,
+                    ranging: stream::Ranging::Query,
+                    data: None,
+                    selection: None,
+                }
+            }
             Source::VisionOsHls => {
                 let s = self.visionos_hls(video_id).await?;
                 let (starts, urls) = s.segments.into_iter().unzip();
