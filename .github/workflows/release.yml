@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
+          - os: self-hosted
             target: x86_64-pc-windows-msvc
     steps:
       - name: Linux build dependencies
