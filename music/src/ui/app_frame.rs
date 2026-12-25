@@ -138,6 +138,8 @@ impl App {
             queue_source: None,
             played_title: None,
             play_pending: None,
+            pending_singles: std::collections::VecDeque::new(),
+            enqueue_pending: None,
             link_pending: None,
             link_preview: None,
             bg,

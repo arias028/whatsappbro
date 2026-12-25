@@ -223,6 +223,8 @@ pub struct App {
     /// Asked to play (shuffled?) before its songs are here: a playlist's first page, or
     /// an album's or artist's songs (`Req::PlayCollection`).
     pub(super) play_pending: Option<(Target, bool)>,
+    pub(super) pending_singles: std::collections::VecDeque<String>,
+    pub(super) enqueue_pending: Option<Target>,
     /// The last link to play or open whose answer (`Req::Link`) isn't here yet.
     pub(super) link_pending: Option<Link>,
     /// The last song link in the search box that was looked up: its song, or why there's none.

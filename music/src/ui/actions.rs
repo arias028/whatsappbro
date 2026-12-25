@@ -80,6 +80,26 @@ impl App {
             Action::PlayCollection(target, shuffle) => {
                 self.toast("Starting playback…");
                 self.drop_pending_play();
+                self.pending_singles.clear();
+                self.enqueue_pending = None;
+                if let Target::Album(ref album_id) = target && !shuffle {
+                    let artist_id = match &self.page {
+                        Page::Artist(id) => Some(id.clone()),
+                        Page::ArtistShelf { artist, title } if title == super::SINGLES_SHELF => Some(artist.clone()),
+                        _ => None,
+                    };
+                    if let Some(aid) = artist_id
+                        && let Some(a) = &self.artist
+                        && a.id == aid
+                        && let Some(pos) = a.singles.iter().position(|c| matches!(&c.target, Target::Album(id) if *id == *album_id))
+                    {
+                        for c in &a.singles[pos + 1..] {
+                            if let Target::Album(next_id) = &c.target {
+                                self.pending_singles.push_back(next_id.clone());
+                            }
+                        }
+                    }
+                }
                 self.play_pending = Some((target.clone(), shuffle));
                 match target {
                     Target::Playlist(id) => self.load_list(&id, false, false),

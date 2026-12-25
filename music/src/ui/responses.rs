@@ -667,7 +667,20 @@ impl App {
             }
             // Unless something else was asked to play meanwhile; shuffled as last asked.
             Resp::PlayQueue { target, title, mut tracks } => {
-                if let Some((p, shuffled)) = &self.play_pending
+                if self.enqueue_pending.as_ref() == Some(&target) {
+                    self.enqueue_pending = None;
+                    let banned = &self.listening.banned;
+                    for t in tracks {
+                        if !banned.contains(&t.id) {
+                            self.queue.tracks.push(t);
+                        }
+                    }
+                    if let Some(next_id) = self.pending_singles.pop_front() {
+                        let next_target = Target::Album(next_id);
+                        self.enqueue_pending = Some(next_target.clone());
+                        self.backend.request(Req::PlayCollection { target: next_target });
+                    }
+                } else if let Some((p, shuffled)) = &self.play_pending
                     && *p == target
                 {
                     if *shuffled {
@@ -676,6 +689,11 @@ impl App {
                     self.played_title = Some((target.clone(), title));
                     self.queue_source = Some(target);
                     self.play_list(tracks, 0);
+                    if let Some(next_id) = self.pending_singles.pop_front() {
+                        let next_target = Target::Album(next_id);
+                        self.enqueue_pending = Some(next_target.clone());
+                        self.backend.request(Req::PlayCollection { target: next_target });
+                    }
                 }
             }
             Resp::Liked { video_id, like } => {
