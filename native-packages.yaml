@@ -26,7 +26,7 @@ libraries:
 nfpm:
   name: whatsappbro
   maintainer: Carmine Paolino <carmine@paolino.me>
-  homepage: https://github.com/Yuu5758/whatsappbro
+  homepage: https://github.com/arias028/whatsappbro
   description: Fast native WhatsApp client
   license: MIT
   provides: [fastsapp]
@@ -165,7 +165,7 @@ targets:
       local: dist/whatsappbro-v@VERSION@-aarch64-unknown-linux-gnu.tar.gz
       release_asset: whatsappbro-v@VERSION@-aarch64-unknown-linux-gnu.tar.gz
 release:
-  repository: Yuu5758/whatsappbro
+  repository: arias028/whatsappbro
   checksums: checksums.txt
   prereleases: true
 assets:
@@ -180,7 +180,7 @@ assets:
     local: dist/whatsappbro-v@VERSION@-macos-universal.dmg
   SOURCE:
     file: whatsappbro-@VERSION@.tar.gz
-    url: https://github.com/Yuu5758/whatsappbro/archive/refs/tags/v@VERSION@.tar.gz
+    url: https://github.com/arias028/whatsappbro/archive/refs/tags/v@VERSION@.tar.gz
     checksummed: false
     local: dist/whatsappbro-@VERSION@.tar.gz
 templates:

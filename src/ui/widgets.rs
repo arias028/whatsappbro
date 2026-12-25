@@ -1361,9 +1361,9 @@ pub fn switch(ui: &mut Ui, palette: &Palette, on: &mut bool) -> egui::Response {
 }
 
 /// The developer's GitHub profile, linked from the credit line.
-pub const AUTHOR_URL: &str = "https://github.com/Yuu5758";
+pub const AUTHOR_URL: &str = "https://github.com/arias028";
 
-/// "Built with love by Yuu5758", with the name linking to
+/// "Built with love by arias028", with the name linking to
 /// [`AUTHOR_URL`]. Returns whether the name was clicked.
 pub fn credit(ui: &mut Ui, palette: &Palette, locale: crate::i18n::Locale) -> bool {
     // Translators: {name} is replaced by the author's name, shown as a link.
@@ -1374,7 +1374,7 @@ pub fn credit(ui: &mut Ui, palette: &Palette, locale: crate::i18n::Locale) -> bo
         ui.spacing_mut().item_spacing.x = 0.0;
         theme::text(ui, "\u{2665}  ", theme::regular(13.0), palette.danger);
         theme::text(ui, before, theme::regular(13.0), palette.secondary);
-        clicked = theme::link(ui, "Yuu5758", theme::medium(13.0), palette.link)
+        clicked = theme::link(ui, "arias028", theme::medium(13.0), palette.link)
             .on_hover_text(AUTHOR_URL)
             .clicked();
         if !after.is_empty() {

@@ -776,7 +776,7 @@ A release is not finished when the tag is pushed. Do these in order:
    `packaging/release-notes/vX.Y.Z.md`: the release workflow publishes that
    file as the release description, and a stable tag without it fails. Link
    screenshots at the release's asset URLs
-   (`https://github.com/Yuu5758/whatsappbro/releases/download/vX.Y.Z/NAME.png`).
+   (`https://github.com/arias028/whatsappbro/releases/download/vX.Y.Z/NAME.png`).
    In the same commit, set `whatsappbro_version` in `docs/_config.yml` and the
    version menu in `docs/_data/versions.yml` to the new version. The site's
    `/` is built from the newest release tag and published when the release
@@ -792,7 +792,7 @@ A release is not finished when the tag is pushed. Do these in order:
 3. Upload the screenshots to the release as assets with the names the notes
    link, then open the published release and check the text, every image,
    and every download link. Never leave generated placeholder notes.
-4. Once the release is published, open github.com/Yuu5758/whatsappbro and check that the
+4. Once the release is published, open github.com/arias028/whatsappbro and check that the
    download page offers the new version and every download link loads. Set
    `release_asset_prefix` to `whatsappbro` and `release_app_name` to `WhatsappBro`
    only once those assets exist.

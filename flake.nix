@@ -202,7 +202,7 @@
 
             meta = {
               description = "Fast native WhatsApp client";
-              homepage = "https://github.com/Yuu5758/whatsappbro";
+              homepage = "https://github.com/arias028/whatsappbro";
               license = with pkgs.lib.licenses; [ mit gpl2Only ];
               mainProgram = "whatsappbro";
               # The flake publishes only aarch64-darwin. Older nixpkgs, for

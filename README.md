@@ -3,7 +3,7 @@
   <h1>WhatsappBro</h1>
   <p><strong>A fast, lightweight native WhatsApp desktop client built with Rust and egui.</strong></p>
   <p>
-    <a href="https://github.com/Yuu5758/whatsappbro"><img src="https://img.shields.io/badge/Platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-22c55e?style=flat-square" alt="Windows, macOS, and Linux"></a>
+    <a href="https://github.com/arias028/whatsappbro"><img src="https://img.shields.io/badge/Platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-22c55e?style=flat-square" alt="Windows, macOS, and Linux"></a>
     <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License">
     <img src="https://img.shields.io/badge/Built%20with-Rust%20%2B%20egui-f97316?style=flat-square" alt="Built with Rust and egui">
   </p>
@@ -88,7 +88,7 @@ Requires the latest stable **Rust** toolchain (`rustup`).
 #### Windows
 - Visual Studio Build Tools (MSVC C++ toolchain)
 ```powershell
-git clone https://github.com/Yuu5758/whatsappbro.git
+git clone https://github.com/arias028/whatsappbro.git
 cd whatsappbro
 cargo build --release
 .\target\release\whatsappbro.exe
@@ -97,7 +97,7 @@ cargo build --release
 #### macOS
 - Xcode Command Line Tools (`xcode-select --install`)
 ```bash
-git clone https://github.com/Yuu5758/whatsappbro.git
+git clone https://github.com/arias028/whatsappbro.git
 cd whatsappbro
 cargo build --release
 ./target/release/whatsappbro
@@ -110,7 +110,7 @@ sudo apt-get install -y \
   libxkbcommon-dev libwayland-dev libgl1-mesa-dev \
   libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
 
-git clone https://github.com/Yuu5758/whatsappbro.git
+git clone https://github.com/arias028/whatsappbro.git
 cd whatsappbro
 cargo build --release
 ./target/release/whatsappbro
@@ -132,7 +132,7 @@ cargo build --release
 
 ## Credits & License
 
-- Customized and maintained by [**Yuu5758**](https://github.com/Yuu5758).
+- Customized and maintained by [**arias028**](https://github.com/arias028).
 - Protocol implementation powered by [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust).
 - Licensed under the MIT License.
 

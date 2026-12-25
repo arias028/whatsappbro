@@ -231,7 +231,7 @@ fn action(id: &str) -> Option<Action> {
         "zoom-out" => Action::ZoomBy(-0.1),
         "zoom-reset" => Action::ResetZoom,
         "shortcuts" => Action::ShowDialog(Dialog::Shortcuts),
-        "help" => Action::OpenUrl("https://github.com/Yuu5758/whatsappbro".into()),
+        "help" => Action::OpenUrl("https://github.com/arias028/whatsappbro".into()),
         "show-window" => Action::ShowWindow,
         _ => return None,
     })

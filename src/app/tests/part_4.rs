@@ -1183,7 +1183,7 @@ fn automatic_updates_require_opt_in_and_explicit_restart() {
     let ctx = egui::Context::default();
     app.update = Some(crate::updates::Release {
         version: "99.0.0".into(),
-        url: "https://github.com/Yuu5758/whatsappbro/releases/latest".into(),
+        url: "https://github.com/arias028/whatsappbro/releases/latest".into(),
         published_at: None,
     });
     app.update_support = Some(Err("Use your package manager".into()));
@@ -1220,7 +1220,7 @@ fn github_update_opens_popup_automatically_once_per_version() {
     let ctx = egui::Context::default();
     let release = crate::updates::Release {
         version: "99.0.0".into(),
-        url: "https://github.com/Yuu5758/whatsappbro/releases/tag/v99.0.0".into(),
+        url: "https://github.com/arias028/whatsappbro/releases/tag/v99.0.0".into(),
         published_at: None,
     };
     app.update_checking = true;

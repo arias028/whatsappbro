@@ -889,7 +889,7 @@ pub fn apply_flags(app: &mut App, page: Option<&str>) {
                 use crate::updates::{DownloadState, Installation, Kind, Prepared};
                 app.update = Some(crate::updates::Release {
                     version: "99.0.0".to_owned(),
-                    url: "https://github.com/Yuu5758/whatsappbro/releases/latest".to_owned(),
+                    url: "https://github.com/arias028/whatsappbro/releases/latest".to_owned(),
                     published_at: None,
                 });
                 app.show_update = true;

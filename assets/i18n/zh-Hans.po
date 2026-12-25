@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: WhatsappBro\n"
-"Report-Msgid-Bugs-To: https://github.com/Yuu5758/whatsappbro/issues/new?"
+"Report-Msgid-Bugs-To: https://github.com/arias028/whatsappbro/issues/new?"
 "template=translation.yml\n"
 "POT-Creation-Date: 2026-11-01 20:11+0100\n"
 "PO-Revision-Date: 2026-09-25 23:00-0300\n"

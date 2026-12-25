@@ -1173,7 +1173,7 @@ fn theme_picker(ui: &mut egui::Ui, app: &mut App) {
 }
 
 /// The website's page on writing a theme.
-const THEMES_GUIDE: &str = "https://github.com/Yuu5758/whatsappbro";
+const THEMES_GUIDE: &str = "https://github.com/arias028/whatsappbro";
 
 /// The interface language menu.
 fn font_picker(ui: &mut egui::Ui, app: &mut App) {

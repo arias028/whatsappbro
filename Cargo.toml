@@ -5,8 +5,8 @@ edition = "2024"
 rust-version = "1.98"
 license = "MIT"
 description = "WhatsappBro — a native WhatsApp client built with Rust and egui"
-homepage = "https://github.com/Yuu5758/whatsappbro"
-repository = "https://github.com/Yuu5758/whatsappbro"
+homepage = "https://github.com/arias028/whatsappbro"
+repository = "https://github.com/arias028/whatsappbro"
 keywords = ["whatsapp", "chat", "egui", "messaging"]
 categories = ["gui"]
 

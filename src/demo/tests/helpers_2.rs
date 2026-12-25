@@ -1038,7 +1038,7 @@ pub(super) fn the_theme_row_opens_the_guide_to_making_a_theme() {
                 }),
         );
     }
-    assert_eq!(opened, ["https://github.com/Yuu5758/whatsappbro"]);
+    assert_eq!(opened, ["https://github.com/arias028/whatsappbro"]);
 }
 
 /// The chat list is one clickable surface: each row starts where the one
