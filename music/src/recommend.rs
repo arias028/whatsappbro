@@ -315,7 +315,6 @@ pub fn user_radio(tracks: Vec<Track>, taste: &TasteLite) -> Vec<Track> {
     tracks
         .into_iter()
         .filter(|t| !(hide_explicit && t.explicit))
-        .filter(|t| !t.has_video())
         .filter(|t| !taste.avoid_songs.contains(&t.id))
         .filter(|t| !t.artists.iter().any(|a| taste.avoid_artists.contains(&a.name.to_lowercase())))
         .filter(|t| seen.insert(t.id.clone()))

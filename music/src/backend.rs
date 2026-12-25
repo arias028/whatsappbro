@@ -183,7 +183,7 @@ pub enum Req {
     /// The queue topping itself up at its end: the same fetch and cascade as `Radio`,
     /// but picked rather than kept in order — autoplay grows from the taste the way
     /// Home's rows do, and what it serves is noted back into it.
-    AutoRadio { seed: String, song_of: Option<Track>, taste: crate::recommend::TasteLite },
+    AutoRadio { seed: String, song_of: Option<Track>, taste: crate::recommend::TasteLite, album: Option<(String, usize)> },
     /// A song's first page of comments (now playing's Comments panel).
     Comments { video_id: String },
     /// The next page of a comments list (more comments, a comment's replies, another

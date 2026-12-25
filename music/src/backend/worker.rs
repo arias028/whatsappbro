@@ -621,7 +621,7 @@ impl Backend {
                     });
                     Resp::ArtistSignature { key, signature }
                 }
-                Req::Radio { seed, song_of, taste } => self.radio(seed, song_of, taste, false).await?,
+                Req::Radio { seed, song_of, taste } => self.radio(seed, song_of, taste, false, None).await?,
                 Req::Link { link, to } => {
                     let found = match self.follow(&link, to, me).await {
                         Ok(Some(to)) => Ok(to),
@@ -633,7 +633,7 @@ impl Backend {
                     };
                     Resp::Link { link, to, found }
                 }
-                Req::AutoRadio { seed, song_of, taste } => self.radio(seed, song_of, taste, true).await?,
+                Req::AutoRadio { seed, song_of, taste, album } => self.radio(seed, song_of, taste, true, album).await?,
                 Req::PlayCollection { target } => {
                     let (title, tracks) = self.tracks_of(&target, me).await?;
                     Resp::PlayQueue { target, title, tracks }
@@ -776,7 +776,7 @@ impl Backend {
     /// of them. The listener's keeps YouTube's order; the queue's is picked the way
     /// Home's rows are; the artist's own catalog plays as it lies (a spread of one
     /// song per act would gut it, and its order is its own curation).
-    pub(super) async fn radio(&self, seed: String, song_of: Option<Track>, taste: crate::recommend::TasteLite, autoplay: bool) -> anyhow::Result<Resp> {
+    pub(super) async fn radio(&self, seed: String, song_of: Option<Track>, taste: crate::recommend::TasteLite, autoplay: bool, album: Option<(String, usize)>) -> anyhow::Result<Resp> {
         // A music video's radio is music videos; its song's is songs, as from the
         // song itself. The lookup is shared with its play's (one per video).
         let song = self.song_version(&seed, song_of.as_ref(), PREFETCH_SONG_WAIT).await;
@@ -786,7 +786,17 @@ impl Backend {
         let auth = api.account().is_some();
         let mut best: Vec<Track> = Vec::new();
         let mut failure = None;
-        for source in 0..3 {
+        if let Some((album_id, count)) = album {
+            if let Ok(mut tracks) = ytm::album_radio(api, &album_id, count, auth, RADIO_FETCH).await {
+                tracks.retain(|t| t.id != from && t.id != seed);
+                tracks = crate::recommend::user_radio(tracks, &taste);
+                if !tracks.is_empty() {
+                    best = tracks;
+                }
+            }
+        }
+        if best.len() < RADIO_MIN {
+            for source in 0..3 {
             let fetched: anyhow::Result<Vec<Track>> = match source {
                 0 => ytm::radio(api, from, auth, RADIO_FETCH).await,
                 1 => ytm::up_next(api, from, auth, RADIO_FETCH).await,
@@ -813,6 +823,7 @@ impl Backend {
             if best.len() >= RADIO_MIN {
                 break;
             }
+        }
         }
         if best.is_empty() {
             // every source failed, or nothing survived the taste's rulings

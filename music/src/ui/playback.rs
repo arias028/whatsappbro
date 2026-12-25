@@ -808,7 +808,11 @@ impl App {
                 }
                 // the queue's own radio: picked from the taste, the way Home's rows are
                 let taste = crate::recommend::TasteLite::of(&self.listening, self.hide_explicit);
-                self.backend.request(Req::AutoRadio { song_of: self.song_of(&t), seed: t.id, taste });
+                let album = match &self.queue_source {
+                    Some(crate::model::Target::Album(id)) if self.used_radio_seeds.len() <= 1 => Some((id.clone(), self.queue.tracks.len())),
+                    _ => None,
+                };
+                self.backend.request(Req::AutoRadio { song_of: self.song_of(&t), seed: t.id, taste, album });
             }
         }
     }

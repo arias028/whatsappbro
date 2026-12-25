@@ -1191,6 +1191,14 @@ pub async fn radio_playlist(api: &Api, playlist_id: &str, auth: bool, limit: usi
     radio_playlist_for(api, None, playlist_id, None, auth, limit).await
 }
 
+/// Album radio (matching ArchiveTune's `YouTubeAlbumRadio`): calls `next` with
+/// `playlistId` and `params = "wAEB"`, then drops the album's own `album_song_count`
+/// tracks to return only the recommended continuation tracks.
+pub async fn album_radio(api: &Api, playlist_id: &str, album_song_count: usize, auth: bool, limit: usize) -> anyhow::Result<Vec<Track>> {
+    let tracks = radio_playlist_for(api, None, playlist_id, Some("wAEB"), auth, limit + album_song_count).await?;
+    Ok(tracks.into_iter().skip(album_song_count).collect())
+}
+
 async fn radio_playlist_for(
     api: &Api,
     video_id: Option<&str>,
