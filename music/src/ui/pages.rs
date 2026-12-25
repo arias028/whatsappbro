@@ -1485,6 +1485,8 @@ pub(super) fn artist(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
     if presp.clicked() {
         if active.is_some() {
             acts.push(Action::TogglePlay);
+        } else if let Some(pl) = a.top_playlist.clone() {
+            acts.push(Action::PlayCollection(Target::Playlist(pl), false));
         } else if !header_tracks.is_empty() {
             // All of it from the top.
             acts.push(Action::Play(header_tracks.clone(), 0));
@@ -1499,10 +1501,14 @@ pub(super) fn artist(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
         ui.painter().circle_filled(sr.center(), sr.width() / 2.0 + 1.5 * sh, theme::glass(0.1 * sh));
     }
     widgets::icon_at(ui, sr.center(), icon::SHUFFLE, 17.0, ink);
-    if sresp.clicked() && !header_tracks.is_empty() {
-        let mut t = header_tracks.clone();
-        super::shuffle(&mut t);
-        acts.push(Action::Play(t, 0));
+    if sresp.clicked() {
+        if let Some(pl) = a.top_playlist.clone() {
+            acts.push(Action::PlayCollection(Target::Playlist(pl), true));
+        } else if !header_tracks.is_empty() {
+            let mut t = header_tracks.clone();
+            super::shuffle(&mut t);
+            acts.push(Action::Play(t, 0));
+        }
     }
     // The subscribe, the songs' star over the transparent disc: filled in the cover's
     // accent while subscribed, with the little pop the player bar's star turns with.

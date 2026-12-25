@@ -88,14 +88,19 @@ impl App {
                         Page::ArtistShelf { artist, title } if title == super::SINGLES_SHELF => Some(artist.clone()),
                         _ => None,
                     };
-                    if let Some(aid) = artist_id
-                        && let Some(a) = &self.artist
-                        && a.id == aid
-                        && let Some(pos) = a.singles.iter().position(|c| matches!(&c.target, Target::Album(id) if *id == *album_id))
-                    {
-                        for c in &a.singles[pos + 1..] {
-                            if let Target::Album(next_id) = &c.target {
-                                self.pending_singles.push_back(next_id.clone());
+                    if let Some(aid) = artist_id {
+                        let cards: Option<&[crate::model::Card]> = if matches!(&self.page, Page::ArtistShelf { title, .. } if title == super::SINGLES_SHELF) {
+                            self.shelf.as_ref().filter(|s| s.key.0 == aid && s.key.1 == super::SINGLES_SHELF && !s.cards.is_empty()).map(|s| s.cards.as_slice())
+                        } else {
+                            None
+                        }.or_else(|| self.artist.as_ref().filter(|a| a.id == aid).map(|a| a.singles.as_slice()));
+                        if let Some(cards) = cards
+                            && let Some(pos) = cards.iter().position(|c| matches!(&c.target, Target::Album(id) if *id == *album_id))
+                        {
+                            for c in &cards[pos + 1..] {
+                                if let Target::Album(next_id) = &c.target {
+                                    self.pending_singles.push_back(next_id.clone());
+                                }
                             }
                         }
                     }

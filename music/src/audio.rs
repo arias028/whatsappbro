@@ -743,6 +743,7 @@ impl<S: rodio::Source> Iterator for Meter<S> {
             self.analysis_acc = 0.0;
             self.n = 0;
         }
+        let s = if s.is_finite() { s.clamp(-1.0, 1.0) } else { 0.0 };
         Some(s)
     }
 }

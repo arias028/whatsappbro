@@ -476,6 +476,9 @@ pub(super) fn classify_base(base: &wa::Message) -> Option<Content> {
     if let Some(reply) = base.rich_response_message.as_option() {
         return Some(bot_replies::content(reply));
     }
+    if let Some(edited) = base.edited_message.as_option().and_then(|w| w.message.as_option()) {
+        return classify(edited);
+    }
     let unsupported = |what: &str| {
         Some(Content::Unsupported {
             what: what.to_owned(),
