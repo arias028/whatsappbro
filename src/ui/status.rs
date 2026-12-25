@@ -114,8 +114,9 @@ pub(super) fn format_status_time(ts: i64) -> String {
     }
     let clock = crate::util::clock(ts);
     let local_day = |t: i64| {
-        chrono::DateTime::from_timestamp(t, 0)
-            .map(|dt| dt.with_timezone(&chrono::Local).date_naive())
+        jiff::Timestamp::from_second(t)
+            .ok()
+            .map(|dt| dt.to_zoned(jiff::tz::TimeZone::system()).date())
     };
     if local_day(now) == local_day(ts) {
         format!("Today at {clock}")
