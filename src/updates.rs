@@ -20,13 +20,13 @@ pub const CONFIG: UpdateConfig = UpdateConfig {
         executable_names: &["whatsappbro"],
         legacy_bundle_names: &["WhatsappBro.app", "FastsApp.app"],
     },
-    // GitHub Releases on Yuu5758/whatsappbro publish SHA-256 `checksums.txt`
+    // GitHub Releases on arias028/whatsappbro publish SHA-256 `checksums.txt`
     // without an Ed25519 detached signature; `publisher_key: None` verifies
     // downloads against the HTTPS GitHub release checksums.
     publisher_key: None,
     additional_publisher_keys: &[],
     ..UpdateConfig::new(
-        "Yuu5758/whatsappbro",
+        "arias028/whatsappbro",
         "WhatsappBro",
         "whatsappbro",
         env!("CARGO_PKG_VERSION"),

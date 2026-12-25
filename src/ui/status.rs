@@ -113,9 +113,11 @@ pub(super) fn format_status_time(ts: i64) -> String {
         return format!("{}m ago", diff / 60);
     }
     let clock = crate::util::clock(ts);
-    let today_day = now / 86_400;
-    let item_day = ts / 86_400;
-    if item_day == today_day {
+    let local_day = |t: i64| {
+        chrono::DateTime::from_timestamp(t, 0)
+            .map(|dt| dt.with_timezone(&chrono::Local).date_naive())
+    };
+    if local_day(now) == local_day(ts) {
         format!("Today at {clock}")
     } else {
         format!("Yesterday at {clock}")
