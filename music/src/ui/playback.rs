@@ -788,7 +788,7 @@ impl App {
         {
             return;
         }
-        if self.autoplay && !self.radio_pending && !self.jam.follows() && self.queue.fill.is_none() && self.queue.at_end() {
+        if self.autoplay && !self.radio_pending && !self.jam.follows() && self.queue.fill.is_none() && self.pending_singles.is_empty() && self.enqueue_pending.is_none() && self.queue.at_end() {
             let banned = &self.listening.banned;
             let radio_seed = |t: &&Track| !t.episode && !crate::local::is_local(&t.id);
             let seed = self

@@ -61,17 +61,26 @@ impl Limiter {
     /// One sample in (channel `channel` of the frame), the one from `LOOKAHEAD_MS`
     /// earlier out.
     pub fn process(&mut self, s: f32, channel: usize) -> f32 {
+        let s = if s.is_finite() { s } else { 0.0 };
         let out = std::mem::replace(&mut self.delay[self.at], s);
         self.at = (self.at + 1) % self.delay.len();
         self.peak = self.peak.max(s.abs());
         if channel + 1 >= self.channels {
             self.end_frame();
         }
-        (out * self.gain).clamp(-1.0, 1.0)
+        let res = out * self.gain;
+        if res.is_finite() {
+            res.clamp(-1.0, 1.0)
+        } else {
+            self.gain = 1.0;
+            self.peaks.clear();
+            0.0
+        }
     }
 
     fn end_frame(&mut self) {
         let peak = std::mem::take(&mut self.peak);
+        let peak = if peak.is_finite() { peak } else { 0.0 };
         while self.peaks.back().is_some_and(|&(_, p)| p <= peak) {
             self.peaks.pop_back();
         }
@@ -84,6 +93,10 @@ impl Limiter {
         let want = if self.on.load(Ordering::Relaxed) && loudest > CEILING { CEILING / loudest } else { 1.0 };
         let k = if want < self.gain { self.attack } else { self.release };
         self.gain += (want - self.gain) * k;
+        if !self.gain.is_finite() || self.gain <= 0.0 || self.gain > 1.0 {
+            self.gain = 1.0;
+            self.peaks.clear();
+        }
     }
 }
 

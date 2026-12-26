@@ -486,7 +486,9 @@ impl Iterator for Bridge {
         let channel = (self.n % self.channels.max(1) as u64) as usize;
         self.n += 1;
         let s = self.inner.as_mut().and_then(Iterator::next).unwrap_or(0.0);
-        Some(self.limiter.process(self.eq.process(s, channel), channel))
+        let s = if s.is_finite() { s } else { 0.0 };
+        let out = self.limiter.process(self.eq.process(s, channel), channel);
+        Some(if out.is_finite() { out.clamp(-1.0, 1.0) } else { 0.0 })
     }
 }
 
@@ -636,7 +638,8 @@ pub(super) fn run(
                 if !output.is_open() {
                     output.remote_retry = true;
                 }
-                if (!output.is_open() || output.default_changed()) && !output.open(tx.clone(), &status) {
+                let reopen_local = fading.is_empty() && output.remote.is_none() && output.connecting.is_none();
+                if (!output.is_open() || output.default_changed() || reopen_local) && !output.open(tx.clone(), &status) {
                     let _ = events.send(AudioEvent::Error("No audio output device".into()));
                     wake();
                 }
