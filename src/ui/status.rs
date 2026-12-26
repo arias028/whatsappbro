@@ -276,6 +276,53 @@ pub fn list(app: &mut App, ui: &mut egui::Ui) {
     let (mine, recent, viewed) = grouped_reels(app);
     let ctx = ui.ctx().clone();
 
+    let search_id = ui.id().with("status-search");
+    let mut query = ui
+        .data_mut(|d| d.get_temp::<String>(search_id))
+        .unwrap_or_default();
+
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.add_space(10.0);
+        let avail = (ui.available_width() - 10.0).max(80.0);
+        egui::Frame::new()
+            .fill(palette.surface_hover)
+            .corner_radius(CornerRadius::same(18))
+            .inner_margin(egui::Margin::symmetric(12, 6))
+            .show(ui, |ui| {
+                ui.set_width((avail - 24.0).max(40.0));
+                ui.horizontal(|ui| {
+                    theme::icon(ui, Icon::Search, 14.0, palette.dim);
+                    ui.add_space(6.0);
+                    ui.add(
+                        egui::TextEdit::singleline(&mut query)
+                            .frame(egui::Frame::NONE)
+                            .hint_text(gettext(app.locale, "Search").as_ref())
+                            .desired_width(f32::INFINITY),
+                    );
+                });
+            });
+    });
+    ui.data_mut(|d| d.insert_temp(search_id, query.clone()));
+    let needle = query.trim().to_lowercase();
+    let matches_query = |app: &App, reel: &AuthorReel| {
+        if needle.is_empty() {
+            return true;
+        }
+        let name = app
+            .display_name_or(&reel.author, reel.author_name.as_deref())
+            .to_lowercase();
+        name.contains(&needle)
+    };
+    let recent: Vec<_> = recent
+        .into_iter()
+        .filter(|r| matches_query(app, r))
+        .collect();
+    let viewed: Vec<_> = viewed
+        .into_iter()
+        .filter(|r| matches_query(app, r))
+        .collect();
+
     egui::ScrollArea::vertical()
         .id_salt("status-list")
         .auto_shrink([false, false])

@@ -9884,7 +9884,7 @@ dependencies = [
 
 [[package]]
 name = "whatsappbro"
-version = "1.0.19"
+version = "1.0.20"
 dependencies = [
  "aes 0.9.3",
  "anyhow",

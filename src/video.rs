@@ -1238,6 +1238,58 @@ fn fitted(width: u32, height: u32, max_side: u32) -> (u32, u32) {
 
 /// Decodes `path` from `from` and sends its frames until they run out or
 /// the receiver goes away. Errors name why the file cannot play here.
+fn transcode_to_h264(path: &Path) -> Result<PathBuf, String> {
+    let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("video");
+    let cache_dir = std::env::temp_dir().join("whatsappbro-video");
+    let _ = std::fs::create_dir_all(&cache_dir);
+    let out = cache_dir.join(format!("{stem}-{}.h264.mp4", meta.len()));
+    if out.metadata().is_ok_and(|m| m.len() > 0) {
+        return Ok(out);
+    }
+    let tmp = cache_dir.join(format!("{stem}-{}.tmp.mp4", meta.len()));
+    let mut cmd = std::process::Command::new("ffmpeg");
+    cmd.args(["-y", "-i"])
+        .arg(path)
+        .args([
+            "-c:v",
+            "libx264",
+            "-profile:v",
+            "baseline",
+            "-level",
+            "3.1",
+            "-pix_fmt",
+            "yuv420p",
+            "-preset",
+            "ultrafast",
+            "-crf",
+            "23",
+            "-c:a",
+            "aac",
+            "-movflags",
+            "+faststart",
+        ])
+        .arg(&tmp)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let status = cmd.status().map_err(|_| "not H.264".to_owned())?;
+    if !status.success() {
+        let _ = std::fs::remove_file(&tmp);
+        return Err("not H.264".to_owned());
+    }
+    std::fs::rename(&tmp, &out).map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
 fn decode(
     path: &Path,
     from: Duration,
@@ -1249,6 +1301,18 @@ fn decode(
     let size = file.metadata().map_err(|error| error.to_string())?.len();
     let mut mp4 = mp4::Mp4Reader::read_header(std::io::BufReader::new(file), size)
         .map_err(|error| format!("not a readable MP4: {error}"))?;
+    let is_h264 = mp4
+        .tracks()
+        .values()
+        .find(|track| track.track_type().ok() == Some(mp4::TrackType::Video))
+        .is_some_and(|track| track.media_type().ok() == Some(mp4::MediaType::H264));
+    if !is_h264 {
+        let h264_path = transcode_to_h264(path)?;
+        let file = std::fs::File::open(&h264_path).map_err(|error| error.to_string())?;
+        let size = file.metadata().map_err(|error| error.to_string())?.len();
+        mp4 = mp4::Mp4Reader::read_header(std::io::BufReader::new(file), size)
+            .map_err(|error| format!("not a readable MP4: {error}"))?;
+    }
     let (track_id, count, timeline, sps, pps, turns) = {
         let track = mp4
             .tracks()
