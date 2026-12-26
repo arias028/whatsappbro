@@ -53,6 +53,17 @@ pub(in crate::ui) fn artist_shelf(app: &mut App, ui: &mut Ui, artist: &str, titl
         app.selection = sel;
         let _ = clicked;
     } else if !s.cards.is_empty() {
+        if let Some(first) = s.cards.first()
+            && let Target::Album(id) = &first.target
+        {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                if pill(ui, "Play", Some(icon::PLAY), true).clicked() {
+                    acts.push(Action::PlayCollection(Target::Album(id.clone()), false));
+                }
+            });
+            ui.add_space(14.0);
+        }
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(20.0, 22.0);
             for c in &s.cards {
