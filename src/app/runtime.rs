@@ -1083,6 +1083,12 @@ impl App {
         self.video
             .set_expanded(self.image_preview.is_some() || self.status_viewer.is_some());
         if let Some(crate::video::Notice::Unsupported(path)) = self.video.poll(ctx) {
+            if self.video_chat.as_deref() == Some("status@broadcast") {
+                self.video_chat = None;
+                if let Some(viewer) = &mut self.status_viewer {
+                    viewer.video_had_session = true;
+                }
+            }
             self.toast(crate::i18n::gettext(
                 self.locale,
                 "This video opens in your system player",
