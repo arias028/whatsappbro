@@ -3,6 +3,8 @@ name: Release
 on:
   push:
     tags: ["v*"]
+    branches: ["main"]
+    paths: ["Cargo.toml", "Cargo.lock", "music/Cargo.toml"]
   workflow_dispatch:
 
 permissions:
@@ -48,8 +50,12 @@ jobs:
           targets: ${{ matrix.target }}
       - run: rustup target add ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: "windows-release"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo build --locked --release --target ${{ matrix.target }}
       - name: Package release archive
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           name="whatsappbro-${RELEASE_TAG}-${{ matrix.target }}"
@@ -68,7 +74,7 @@ jobs:
             tar czf "$name.tar.gz" "$name"
           fi
       - name: Windows Installer (Inno Setup)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
         shell: pwsh
         run: |
           $iscc = Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
@@ -97,6 +103,7 @@ jobs:
             "packaging\windows\whatsappbro.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         with:
           name: ${{ matrix.target }}
           path: |
