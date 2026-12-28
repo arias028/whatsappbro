@@ -75,6 +75,7 @@ pub(super) fn download_fraction(view: &View<'_>, message: &Message) -> Option<f3
 pub(super) fn album_id(message: &Message) -> Option<&str> {
     match &message.content {
         Content::Image { media, .. }
+        | Content::Document { media, .. }
         | Content::Video {
             media, note: false, ..
         } => media.album.as_deref(),
@@ -120,6 +121,40 @@ pub(super) fn loose_run(messages: &[Message], index: usize) -> Option<std::ops::
     (run.len() >= LOOSE_ALBUM_MIN).then_some(run)
 }
 
+/// Whether a message can join a run of documents no album id ties together:
+/// a plain document with no caption or reply.
+pub(super) fn loose_document(message: &Message) -> bool {
+    matches!(
+        &message.content,
+        Content::Document { caption, .. } if caption.as_deref().is_none_or(str::is_empty)
+    ) && message.quoted.is_none()
+}
+
+/// The run of at least [`LOOSE_ALBUM_MIN`] loose documents holding `index`:
+/// consecutive, from one sender, on one day.
+pub(super) fn loose_doc_run(messages: &[Message], index: usize) -> Option<std::ops::Range<usize>> {
+    let message = messages
+        .get(index)
+        .filter(|message| loose_document(message))?;
+    let joins = |other: &Message| {
+        loose_document(other)
+            && other.from_me == message.from_me
+            && (message.from_me || other.sender == message.sender)
+            && crate::util::day_key(other.timestamp) == crate::util::day_key(message.timestamp)
+    };
+    let before = messages[..index]
+        .iter()
+        .rev()
+        .take_while(|m| joins(m))
+        .count();
+    let after = messages[index + 1..]
+        .iter()
+        .take_while(|m| joins(m))
+        .count();
+    let run = index - before..index + after + 1;
+    (run.len() >= LOOSE_ALBUM_MIN).then_some(run)
+}
+
 /// Whether the message at `index` is drawn in the album row of the one
 /// before it, as the list draws albums outside a selection: it then has no
 /// row of its own.
@@ -129,6 +164,9 @@ pub(super) fn album_continues(messages: &[Message], index: usize) -> bool {
     };
     let message = &messages[index];
     if loose_run(messages, index).is_some_and(|run| run.start < index) {
+        return true;
+    }
+    if loose_doc_run(messages, index).is_some_and(|run| run.start < index) {
         return true;
     }
     album_id(message).is_some()
@@ -161,6 +199,9 @@ pub fn row_of(starts: &[usize], index: usize) -> usize {
 pub(super) fn album_run(messages: &[Message], start: usize) -> Option<&[Message]> {
     let first = messages.get(start)?;
     if let Some(run) = loose_run(messages, start) {
+        return (run.start == start).then(|| &messages[run]);
+    }
+    if let Some(run) = loose_doc_run(messages, start) {
         return (run.start == start).then(|| &messages[run]);
     }
     let album = album_id(first)?;

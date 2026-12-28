@@ -789,11 +789,13 @@ impl Worker {
             Command::SaveAttachments { files } => {
                 let events = self.events.clone();
                 let waker = self.waker.clone();
+                let configured_downloads = self.download_folder.clone();
                 tokio::task::spawn_blocking(move || {
                     let mut dialog = rfd::FileDialog::new().set_title("Save album");
-                    if let Some(downloads) = directories::UserDirs::new()
-                        .and_then(|dirs| dirs.download_dir().map(Path::to_path_buf))
-                    {
+                    if let Some(downloads) = configured_downloads.or_else(|| {
+                        directories::UserDirs::new()
+                            .and_then(|dirs| dirs.download_dir().map(Path::to_path_buf))
+                    }) {
                         dialog = dialog.set_directory(downloads);
                     }
                     let Some(folder) = dialog.pick_folder() else {

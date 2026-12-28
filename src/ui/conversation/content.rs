@@ -908,26 +908,109 @@ pub(super) fn album_content(
     width: f32,
     actions: &mut Vec<Action>,
 ) -> Vec<(Rect, String)> {
-    let gap = 3.0;
-    let columns = 2;
-    let tile = ((width - gap * (columns - 1) as f32) / columns as f32).max(80.0);
-    let mut tiles = Vec::with_capacity(messages.len());
-    for (row, chunk) in messages.chunks(columns).enumerate() {
-        // An own bubble lays out right to left; the grid keeps reading order.
-        ui.allocate_ui_with_layout(
-            vec2(tile * columns as f32 + gap, tile),
-            Layout::left_to_right(Align::Min),
-            |ui| {
-                ui.spacing_mut().item_spacing.x = gap;
-                for (column, message) in chunk.iter().enumerate() {
-                    if let Some(rect) =
-                        album_tile(ui, view, message, vec2(tile, tile), row, column, actions)
-                    {
-                        tiles.push((rect, message.id.clone()));
+    let is_docs = messages
+        .iter()
+        .all(|m| matches!(m.content, Content::Document { .. }));
+    let mut tiles = Vec::new();
+    if is_docs {
+        let extra = messages.len().saturating_sub(3);
+        let shown = &messages[..messages.len().min(3)];
+        ui.set_width(width);
+        ui.vertical(|ui| {
+            ui.set_width(width);
+            ui.spacing_mut().item_spacing.y = 4.0;
+            for message in shown {
+                if let Content::Document {
+                    media,
+                    file_name,
+                    pages,
+                    ..
+                } = &message.content
+                {
+                    let mut detail = Vec::new();
+                    if let Some(pages) = pages {
+                        detail.push(format!(
+                            "{pages} page{}",
+                            if *pages == 1 { "" } else { "s" }
+                        ));
                     }
+                    detail.push(crate::util::bytes(media.size));
+                    if let Some(ext) = Path::new(file_name)
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .map(str::trim)
+                        .filter(|e| !e.is_empty() && e.len() <= 8)
+                    {
+                        detail.push(ext.to_ascii_lowercase());
+                    }
+                    attachment(
+                        ui,
+                        view,
+                        message,
+                        media,
+                        Icon::FileText,
+                        file_name,
+                        &detail.join(" · "),
+                        width,
+                        actions,
+                    );
                 }
-            },
-        );
+            }
+            if extra > 0 {
+                let (rect, _) = ui.allocate_exact_size(vec2(width, 38.0), Sense::hover());
+                ui.painter()
+                    .rect_filled(rect, 10.0, Color32::from_black_alpha(120));
+                ui.painter().text(
+                    rect.center(),
+                    Align2::CENTER_CENTER,
+                    format!("+ {extra}"),
+                    theme::medium(15.0),
+                    Color32::WHITE,
+                );
+            }
+        });
+    } else {
+        let gap = 3.0;
+        let columns = 2;
+        let tile = ((width - gap * (columns - 1) as f32) / columns as f32).max(80.0);
+        let extra = if messages.len() > 4 {
+            messages.len() - 3
+        } else {
+            0
+        };
+        let shown = &messages[..messages.len().min(4)];
+        tiles.reserve(shown.len());
+        for (row, chunk) in shown.chunks(columns).enumerate() {
+            // An own bubble lays out right to left; the grid keeps reading order.
+            ui.allocate_ui_with_layout(
+                vec2(tile * columns as f32 + gap, tile),
+                Layout::left_to_right(Align::Min),
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    for (column, message) in chunk.iter().enumerate() {
+                        if let Some(rect) =
+                            album_tile(ui, view, message, vec2(tile, tile), row, column, actions)
+                        {
+                            if extra > 0 && row * columns + column == 3 {
+                                ui.painter().rect_filled(
+                                    rect,
+                                    6.0,
+                                    Color32::from_black_alpha(150),
+                                );
+                                ui.painter().text(
+                                    rect.center(),
+                                    Align2::CENTER_CENTER,
+                                    format!("+ {extra}"),
+                                    theme::medium(26.0),
+                                    Color32::WHITE,
+                                );
+                            }
+                            tiles.push((rect, message.id.clone()));
+                        }
+                    }
+                },
+            );
+        }
     }
 
     for message in messages {

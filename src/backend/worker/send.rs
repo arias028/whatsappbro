@@ -1542,9 +1542,9 @@ pub(super) fn save_album_copy(source: &Path, folder: &Path, name: &str) -> std::
         .map(|value| format!(".{}", value.to_string_lossy()))
         .unwrap_or_default();
     let mut input = std::fs::File::open(source)?;
-    let mut number = 1usize;
+    let mut number = 0usize;
     loop {
-        let target = if number == 1 {
+        let target = if number == 0 {
             folder.join(name)
         } else {
             folder.join(format!("{stem} ({number}){extension}"))
