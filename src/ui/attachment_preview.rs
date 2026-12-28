@@ -91,6 +91,24 @@ pub fn bar(app: &mut App, ui: &mut egui::Ui) -> bool {
     let palette = app.palette;
     let selection_key = selection_key(app);
     let selected = selected(app, ui.ctx());
+    let prev_key = selection_key.with("prev-id");
+    let current_id = app.pending.get(selected).map(|item| item.id);
+    let prev_id = ui.ctx().data(|d| d.get_temp::<u64>(prev_key));
+    if prev_id != current_id {
+        if let Some(pid) = prev_id
+            && let Some(prev_item) = app.pending.iter_mut().find(|item| item.id == pid)
+        {
+            prev_item.caption = app.composer.clone();
+        }
+        if let Some(cur_item) = app.pending.get(selected) {
+            app.composer = cur_item.caption.clone();
+        }
+        if let Some(cid) = current_id {
+            ui.ctx().data_mut(|d| d.insert_temp(prev_key, cid));
+        }
+    } else if let Some(cur_item) = app.pending.get_mut(selected) {
+        cur_item.caption = app.composer.clone();
+    }
     let locale = app.locale;
     let mut send = false;
     let mut remove = None;

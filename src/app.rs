@@ -1090,6 +1090,8 @@ pub struct Staged {
     pub item: Pending,
     /// Bounded pixels retained so a replacement window can upload them again.
     pub preview: Option<std::sync::Arc<egui::ColorImage>>,
+    /// Per-attachment caption entered while this item is selected in the review bar.
+    pub caption: String,
 }
 
 impl App {
@@ -1125,6 +1127,7 @@ impl App {
             id,
             item,
             preview: None,
+            caption: String::new(),
         }
     }
 

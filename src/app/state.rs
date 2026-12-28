@@ -1858,88 +1858,74 @@ impl App {
         self.draft_mentions.remove(&chat);
         self.store_draft(&chat, "");
         self.composer_mentions = selected;
-        // The reply travels with the first attachment, like the caption.
+        let pending = std::mem::take(&mut self.pending);
+        let fallback_caption = if !caption.is_empty() && pending.iter().all(|s| s.caption.is_empty()) {
+            Some(caption)
+        } else {
+            None
+        };
+        let mut fallback_caption = fallback_caption;
         let mut quoting = self.reply_to.take();
-        let caption = caption.trim().to_owned();
-        let (caption, mentions) = self.encode_composer_mentions(&chat, caption);
-        let caption = Some(caption).filter(|text| !text.is_empty());
-        let mut caption = caption;
-        let mut mentions = mentions;
+        let mut mentions = std::mem::take(&mut self.composer_mentions);
         self.emoji_start = None;
         self.mention_start = None;
-        // Everything goes in the order it was staged, files in runs of one
-        // kind; a picture between files splits the run around it.
-        enum Send {
-            Picture {
-                width: u32,
-                height: u32,
-                rgba: Vec<u8>,
-            },
-            Files {
-                documents: bool,
-                paths: Vec<PathBuf>,
-            },
-        }
-        let mut sends: Vec<Send> = Vec::new();
-        for staged in std::mem::take(&mut self.pending) {
-            let (documents, path) = match staged.item {
+        for staged in pending {
+            let raw_caption = if !staged.caption.is_empty() {
+                staged.caption
+            } else {
+                fallback_caption.take().unwrap_or_default()
+            };
+            let trimmed = raw_caption.trim().to_owned();
+            let (item_caption, item_mentions) = if trimmed.is_empty() {
+                (None, Vec::new())
+            } else {
+                self.composer_mentions = std::mem::take(&mut mentions);
+                let (encoded, m) = self.encode_composer_mentions(&chat, trimmed);
+                (Some(encoded).filter(|text| !text.is_empty()), m)
+            };
+            let chat = chat.clone();
+            let quoting = quoting.take();
+            match staged.item {
                 Pending::Picture {
                     width,
                     height,
                     rgba,
                     ..
                 } => {
-                    sends.push(Send::Picture {
+                    self.backend.send(Command::SendImage {
+                        chat,
                         width: width as u32,
                         height: height as u32,
                         rgba: std::sync::Arc::try_unwrap(rgba).unwrap_or_else(|arc| (*arc).clone()),
+                        view_once,
+                        caption: item_caption,
+                        mentions: item_mentions,
+                        quoting,
                     });
-                    continue;
                 }
-                Pending::File(path) => (false, path),
-                Pending::Document(path) => (true, path),
-            };
-            match sends.last_mut() {
-                Some(Send::Files {
-                    documents: kind,
-                    paths,
-                }) if *kind == documents => paths.push(path),
-                _ => sends.push(Send::Files {
-                    documents,
-                    paths: vec![path],
-                }),
+                Pending::File(path) => {
+                    self.backend.send(Command::SendFiles {
+                        chat,
+                        paths: vec![path],
+                        documents: false,
+                        view_once,
+                        caption: item_caption,
+                        mentions: item_mentions,
+                        quoting,
+                    });
+                }
+                Pending::Document(path) => {
+                    self.backend.send(Command::SendFiles {
+                        chat,
+                        paths: vec![path],
+                        documents: true,
+                        view_once,
+                        caption: item_caption,
+                        mentions: item_mentions,
+                        quoting,
+                    });
+                }
             }
-        }
-        for send in sends {
-            let chat = chat.clone();
-            let caption = caption.take();
-            let mentions = std::mem::take(&mut mentions);
-            let quoting = quoting.take();
-            self.backend.send(match send {
-                Send::Picture {
-                    width,
-                    height,
-                    rgba,
-                } => Command::SendImage {
-                    chat,
-                    width,
-                    height,
-                    rgba,
-                    view_once,
-                    caption,
-                    mentions,
-                    quoting,
-                },
-                Send::Files { documents, paths } => Command::SendFiles {
-                    chat,
-                    paths,
-                    documents,
-                    view_once,
-                    caption,
-                    mentions,
-                    quoting,
-                },
-            });
         }
         // Everything staged has gone, so nothing is remembered about it.
         self.forget_unstaged_pictures();
