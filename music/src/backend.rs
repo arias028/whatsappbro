@@ -164,6 +164,8 @@ pub enum Req {
     Segments { video_id: String },
     /// Romanization and translation for the lyric lines of one source.
     LyricsExtras { video_id: String, source: String, lines: Vec<String>, lang: Option<String>, target: String },
+    /// Explicitly trigger Whisper lyrics sync on `api-tool.ariasdev.id` and poll progress.
+    SyncLyrics { video_id: String, plain_lyrics: Option<String>, title: String, artist: String, duration_ms: Option<u64> },
     /// Process cover art for the background; `key` is echoed back. `None`: the song has
     /// no cover (answered at once, with none).
     Art { key: String, url: Option<String> },
@@ -269,6 +271,7 @@ impl Req {
             Req::Lyrics(_) => "Lyrics",
             Req::Segments { .. } => "SponsorBlock",
             Req::LyricsExtras { .. } => "Translation",
+            Req::SyncLyrics { .. } => "Sync lyrics",
             Req::Art { .. } => "Art",
             Req::Canvas { .. } => "Animated cover",
             Req::SpotifyCanvas { .. } => "Spotify canvas",
@@ -522,6 +525,8 @@ pub enum Resp {
     Segments { video_id: String, segments: Vec<crate::sponsorblock::Segment> },
     /// Romanization/translation for one source's lines, arriving after them.
     LyricsExtras { video_id: String, source: String, target: String, extras: crate::translate::Extras },
+    /// Live progress/completion/error for a Whisper lyrics-sync job on `api-tool.ariasdev.id`.
+    LyricsSyncProgress { video_id: String, progress: u8, stage: String, lyrics: Option<crate::lyrics::Lyrics>, error: Option<String> },
     /// `None`: there's no cover to take colours from (the song has none, or it couldn't
     /// be fetched).
     Art { key: String, art: Option<Art> },

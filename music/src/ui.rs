@@ -172,6 +172,15 @@ pub(super) fn shelf_title(key: &str) -> String {
     }
 }
 /// User intents collected while drawing; applied after the frame's UI pass.
+#[derive(Clone, Debug)]
+pub(super) struct LyricsSyncUi {
+    pub(super) video_id: String,
+    pub(super) progress: u8,
+    pub(super) stage: String,
+    pub(super) error: Option<String>,
+    pub(super) busy: bool,
+}
+
 pub struct App {
     pub(super) backend: Backend,
     pub(super) audio: AudioHandle,
@@ -655,6 +664,8 @@ pub struct App {
     pub(super) mini: mini::Mini,
     /// Every source's lyrics for the current song (by video ID).
     pub(super) lyrics: Option<(String, Arc<LyricsSet>)>,
+    /// Live state for the manual "Sync lyrics" job on `api-tool.ariasdev.id`.
+    pub(super) lyrics_sync: Option<LyricsSyncUi>,
     /// Romanization/translation for one source's lines: (video ID, source key, language, extras).
     pub(super) lyrics_extras: Option<Arc<(String, String, String, crate::translate::Extras)>>,
     /// The lyrics' decoration key with the identity it was hashed at (see `synced`).

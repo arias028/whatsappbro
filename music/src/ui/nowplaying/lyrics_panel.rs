@@ -214,7 +214,77 @@ pub(in crate::ui) fn synced(app: &mut App, ui: &mut Ui, rect: Rect, id: &str, ly
 pub(in crate::ui) fn plain_lyrics(app: &mut App, ui: &mut Ui, rect: Rect, lyrics: &Lyrics) {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
     egui::ScrollArea::vertical().id_salt("plain-lyrics").auto_shrink(false).show(&mut child, |ui| {
-        ui.label(egui::RichText::new("These lyrics aren't synced").font(theme::regular(13.0)).color(theme::text_faint()));
+        let cur = app.current().cloned();
+        let sync_state = cur.as_ref().and_then(|t| app.lyrics_sync.as_ref().filter(|s| s.video_id == t.id).cloned());
+        ui.horizontal_wrapped(|ui| {
+            ui.label(egui::RichText::new("These lyrics aren't synced").font(theme::regular(13.0)).color(theme::text_faint()));
+            ui.add_space(8.0);
+            if let Some(t) = cur.as_ref() {
+                let busy = sync_state.as_ref().is_some_and(|s| s.busy);
+                if busy {
+                    if let Some(st) = sync_state.as_ref() {
+                        ui.label(
+                            egui::RichText::new(format!("Syncing {}% ({})", st.progress, st.stage))
+                                .font(theme::semibold(12.5))
+                                .color(Color32::from_rgb(120, 220, 150)),
+                        );
+                    }
+                } else {
+                    let btn_label = if sync_state.as_ref().is_some_and(|s| s.error.is_some()) {
+                        "Retry sync"
+                    } else {
+                        "Sync lyrics"
+                    };
+                    if ui
+                        .add(
+                            egui::Button::new(egui::RichText::new(btn_label).font(theme::semibold(12.0)).color(Color32::WHITE))
+                                .fill(Color32::from_white_alpha(28))
+                                .corner_radius(8.0),
+                        )
+                        .clicked()
+                    {
+                        let plain_text = lyrics.lines.iter().map(|ln| ln.text.as_str()).collect::<Vec<_>>().join("\n");
+                        let duration_ms = t
+                            .duration
+                            .map(|s| s as u64 * 1000)
+                            .or_else(|| app.audio.status.duration().map(|d| d.as_millis() as u64));
+                        app.lyrics_sync = Some(crate::ui::LyricsSyncUi {
+                            video_id: t.id.clone(),
+                            progress: 0,
+                            stage: "starting".to_owned(),
+                            error: None,
+                            busy: true,
+                        });
+                        app.backend.request(crate::backend::Req::SyncLyrics {
+                            video_id: t.id.clone(),
+                            plain_lyrics: Some(plain_text),
+                            title: t.title.clone(),
+                            artist: t.artist_line(),
+                            duration_ms,
+                        });
+                    }
+                }
+            }
+        });
+        if let Some(st) = sync_state.as_ref() {
+            if st.busy {
+                ui.add_space(6.0);
+                ui.add(
+                    egui::ProgressBar::new(st.progress as f32 / 100.0)
+                        .desired_width(220.0)
+                        .desired_height(5.0)
+                        .fill(Color32::from_rgb(90, 210, 130)),
+                );
+                ui.ctx().request_repaint();
+            } else if let Some(err) = st.error.as_deref() {
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new(format!("Sync error: {err}"))
+                        .font(theme::regular(12.0))
+                        .color(Color32::from_rgb(255, 110, 110)),
+                );
+            }
+        }
         ui.add_space(14.0);
         let style = &app.look().lyrics;
         let size = (32.0 * style.size.clamp(0.6, 1.6)).min(rect.width() / 12.5).max(18.0);

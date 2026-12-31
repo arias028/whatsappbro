@@ -567,6 +567,75 @@ impl Backend {
                     let Some(extras) = self.translate.extras(&key, &lines, lang.as_deref(), &target).await else { return Ok(None) };
                     Resp::LyricsExtras { video_id, source, target, extras }
                 }
+                Req::SyncLyrics { video_id, plain_lyrics, title, artist, duration_ms } => {
+                    let http = self.http().clone();
+                    let tx = self.tx.clone();
+                    let wake = self.wake.clone();
+                    tokio::spawn(async move {
+                        let song_ms = duration_ms.unwrap_or(0) as i32;
+                        let send_progress = |progress: u8, stage: String, lyrics: Option<lyrics::Lyrics>, error: Option<String>| {
+                            let _ = tx.send(Resp::LyricsSyncProgress {
+                                video_id: video_id.clone(),
+                                progress,
+                                stage,
+                                lyrics,
+                                error,
+                            });
+                            wake();
+                        };
+                        match lyrics::start_localtools_sync(&http, &video_id, plain_lyrics.as_deref(), &title, &artist, duration_ms).await {
+                            Ok(mut st) => {
+                                let finish_if_done = |st: &lyrics::SyncJobStatus| -> Option<Result<lyrics::Lyrics, String>> {
+                                    if st.status == "done" {
+                                        let lrc = st.lrc.as_deref().unwrap_or("");
+                                        let lines = lyrics::parse_lrc(lrc, song_ms);
+                                        if let Some(parsed) = lyrics::Lyrics::new(lyrics::Provider::LocalToolsSynced, lines, None, Vec::new()) {
+                                            return Some(Ok(parsed));
+                                        }
+                                        return Some(Err("Hasil LRC kosong atau tidak valid.".to_owned()));
+                                    }
+                                    if st.status == "error" {
+                                        return Some(Err(st.error.clone().unwrap_or_else(|| "Gagal sinkronisasi lirik.".to_owned())));
+                                    }
+                                    None
+                                };
+                                if let Some(outcome) = finish_if_done(&st) {
+                                    match outcome {
+                                        Ok(parsed) => send_progress(100, "done".to_owned(), Some(parsed), None),
+                                        Err(err) => send_progress(0, "error".to_owned(), None, Some(err)),
+                                    }
+                                    return;
+                                }
+                                send_progress(st.progress, st.status.clone(), None, None);
+                                for _ in 0..120 {
+                                    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+                                    match lyrics::poll_localtools_sync(&http, &video_id).await {
+                                        Ok(next) => {
+                                            st = next;
+                                            if let Some(outcome) = finish_if_done(&st) {
+                                                match outcome {
+                                                    Ok(parsed) => send_progress(100, "done".to_owned(), Some(parsed), None),
+                                                    Err(err) => send_progress(0, "error".to_owned(), None, Some(err)),
+                                                }
+                                                return;
+                                            }
+                                            send_progress(st.progress, st.status.clone(), None, None);
+                                        }
+                                        Err(err) => {
+                                            send_progress(0, "error".to_owned(), None, Some(err));
+                                            return;
+                                        }
+                                    }
+                                }
+                                send_progress(0, "error".to_owned(), None, Some("Timeout menunggu proses sync lirik.".to_owned()));
+                            }
+                            Err(err) => {
+                                send_progress(0, "error".to_owned(), None, Some(err));
+                            }
+                        }
+                    });
+                    return Ok(None);
+                }
                 Req::Art { key, url } => {
                     // A local song's cover is a file, not a fetch (see `local.rs`).
                     let art = if let Some(path) = url.as_deref().and_then(|url| url.strip_prefix(crate::local::COVER)).and_then(|name| crate::local::cover_in(&self.data_dir.join("local-covers"), name)) {
@@ -1142,6 +1211,38 @@ impl Backend {
             self.lyrics.replace_cached(&t.id, grown.clone());
             grown
         };
+        // If no provider returned synced lyrics, check LocalTools S3 cache / Whisper sync.
+        if !set.sources.iter().any(|l| l.provider.sync() != lyrics::SyncKind::Unsynced) {
+            let plain_text = set
+                .sources
+                .iter()
+                .find(|l| !l.lines.is_empty())
+                .map(|l| {
+                    l.lines
+                        .iter()
+                        .map(|ln| ln.text.as_str())
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                });
+            if let Some(synced) = lyrics::fetch_localtools_sync(
+                &self.http(),
+                &t.id,
+                plain_text.as_deref(),
+                &t.title,
+                &artist,
+                query.duration,
+            )
+            .await
+            {
+                let mut sources = set.sources.clone();
+                sources.retain(|l| l.provider != lyrics::Provider::LocalToolsSynced);
+                sources.push(synced);
+                sources.sort_by_key(|l| lyrics::Provider::ALL.iter().position(|p| *p == l.provider));
+                let grown = std::sync::Arc::new(LyricsSet { sources });
+                self.lyrics.replace_cached(&t.id, grown.clone());
+                set = grown;
+            }
+        }
         // Dev hook: YTM_LYRICS_FAIL=<source key>[,<key>…] makes those sources come back empty.
         if let Ok(fail) = std::env::var("YTM_LYRICS_FAIL") {
             let mut filtered = (*set).clone();

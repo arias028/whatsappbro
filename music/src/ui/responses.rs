@@ -564,6 +564,34 @@ impl App {
                     self.lyrics_extras = Some(std::sync::Arc::new((video_id, source, target, extras)));
                 }
             }
+            Resp::LyricsSyncProgress { video_id, progress, stage, lyrics, error } => {
+                if let Some(synced) = lyrics {
+                    if let Some((cur_id, set)) = self.lyrics.as_ref()
+                        && cur_id == &video_id
+                    {
+                        let mut sources = set.sources.clone();
+                        sources.retain(|l| l.provider != crate::lyrics::Provider::LocalToolsSynced);
+                        sources.push(synced);
+                        sources.sort_by_key(|l| crate::lyrics::Provider::ALL.iter().position(|p| *p == l.provider));
+                        let grown = std::sync::Arc::new(crate::lyrics::LyricsSet { sources });
+                        self.lyric_prefs.pick(&video_id, &grown, crate::lyrics::Provider::LocalToolsSynced);
+                        self.lyrics = Some((video_id.clone(), grown));
+                        self.lyric_view.reset();
+                    }
+                    if self.lyrics_sync.as_ref().is_some_and(|s| s.video_id == video_id) {
+                        self.lyrics_sync = None;
+                    }
+                } else {
+                    let busy = error.is_none() && stage != "done";
+                    self.lyrics_sync = Some(super::LyricsSyncUi {
+                        video_id,
+                        progress,
+                        stage,
+                        error,
+                        busy,
+                    });
+                }
+            }
             Resp::Art { key, art } => {
                 // An older request's failure doesn't take away a cover already showing.
                 let covered = self.art_key.as_deref() == Some(key.as_str()) && !self.art_uncovered;

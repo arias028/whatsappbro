@@ -109,6 +109,7 @@ pub enum Provider {
     LegatoSynced,
     MusixmatchSynced,
     LrcredSynced,
+    LocalToolsSynced,
     UnisonPlain,
     YoutubeCaptions,
     YoutubePlain,
@@ -124,7 +125,7 @@ pub enum SyncKind {
     Unsynced,
 }
 impl Provider {
-    pub const ALL: [Provider; 21] = [
+    pub const ALL: [Provider; 22] = [
         Provider::BLyricsRich,
         Provider::UnisonRich,
         Provider::BinimumRich,
@@ -141,6 +142,7 @@ impl Provider {
         Provider::LegatoSynced,
         Provider::MusixmatchSynced,
         Provider::LrcredSynced,
+        Provider::LocalToolsSynced,
         Provider::UnisonPlain,
         Provider::YoutubeCaptions,
         Provider::YoutubePlain,
@@ -170,6 +172,7 @@ impl Provider {
             Provider::LegatoSynced => "legato-synced",
             Provider::MusixmatchSynced => "musixmatch-synced",
             Provider::LrcredSynced => "lrcred-synced",
+            Provider::LocalToolsSynced => "localtools-synced",
             Provider::UnisonPlain => "unison-plain",
             Provider::YoutubeCaptions => "youtube-captions",
             Provider::YoutubePlain => "youtube-music",
@@ -192,6 +195,7 @@ impl Provider {
             Provider::LrclibSynced | Provider::LrclibPlain => "LRCLib",
             Provider::LrcredRich | Provider::LrcredSynced => "lrc.red",
             Provider::LegatoSynced => "Better Lyrics Legato",
+            Provider::LocalToolsSynced => "LocalTools",
             Provider::YoutubeCaptions => "YouTube captions",
             Provider::YoutubePlain => "YouTube Music",
             Provider::GeniusPlain => "Genius",
@@ -208,6 +212,7 @@ impl Provider {
             | Provider::LegatoSynced
             | Provider::MusixmatchSynced
             | Provider::LrcredSynced
+            | Provider::LocalToolsSynced
             | Provider::YoutubeCaptions => SyncKind::Line,
             Provider::UnisonPlain | Provider::YoutubePlain | Provider::LrclibPlain | Provider::GeniusPlain => SyncKind::Unsynced,
         }
@@ -834,6 +839,111 @@ impl Client {
             slot.1 = set;
         }
     }
+}
+
+pub const LOCALTOOLS_API: &str = "https://api-tool.ariasdev.id";
+
+/// Snapshot of an async lyrics-sync job on `api-tool.ariasdev.id`.
+#[derive(Clone, Debug)]
+pub struct SyncJobStatus {
+    pub status: String,
+    pub progress: u8,
+    pub error: Option<String>,
+    pub lrc: Option<String>,
+}
+
+/// Checks the shared S3 cache on `api-tool.ariasdev.id` for already-synced lyrics.
+pub async fn fetch_localtools_sync(
+    http: &reqwest::Client,
+    video_id: &str,
+    _plain_lyrics: Option<&str>,
+    _title: &str,
+    _artist: &str,
+    duration_s: Option<u32>,
+) -> Option<Lyrics> {
+    let song_ms = duration_s.map_or(0, |s| s.saturating_mul(1000) as i32);
+    let get_url = format!("{LOCALTOOLS_API}/api/v1/lyrics/{video_id}");
+    let resp = http.get(&get_url).timeout(Duration::from_secs(6)).send().await.ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let json = resp.json::<Value>().await.ok()?;
+    let lrc = json["lrc"].as_str()?;
+    let lines = parse_lrc(lrc, song_ms);
+    if lines.is_empty() {
+        return None;
+    }
+    log::info!("lyrics: S3 cache hit from api-tool.ariasdev.id for {video_id}");
+    Lyrics::new(Provider::LocalToolsSynced, lines, None, Vec::new())
+}
+
+fn parse_sync_job(json: &Value) -> SyncJobStatus {
+    SyncJobStatus {
+        status: json["status"].as_str().unwrap_or("unknown").to_owned(),
+        progress: json["progress"].as_u64().unwrap_or(0).min(100) as u8,
+        error: json["error"].as_str().filter(|s| !s.is_empty()).map(str::to_owned),
+        lrc: json["lrc"].as_str().filter(|s| !s.is_empty()).map(str::to_owned),
+    }
+}
+
+/// Starts (or joins) a Whisper lyrics-sync job on `api-tool.ariasdev.id`.
+pub async fn start_localtools_sync(
+    http: &reqwest::Client,
+    video_id: &str,
+    plain_lyrics: Option<&str>,
+    title: &str,
+    artist: &str,
+    duration_ms: Option<u64>,
+) -> Result<SyncJobStatus, String> {
+    let sync_url = format!("{LOCALTOOLS_API}/api/v1/lyrics/sync");
+    let body = serde_json::json!({
+        "video_id": video_id,
+        "plain_lyrics": plain_lyrics,
+        "title": title,
+        "artist": artist,
+        "duration_ms": duration_ms,
+    });
+    let resp = http
+        .post(&sync_url)
+        .json(&body)
+        .timeout(Duration::from_secs(20))
+        .send()
+        .await
+        .map_err(|e| format!("Gagal terhubung ke api-tool.ariasdev.id: {e}"))?;
+    let status = resp.status();
+    if !status.is_success() {
+        let text = resp.text().await.unwrap_or_default();
+        return Err(format!("Server error {status}: {text}"));
+    }
+    let json = resp
+        .json::<Value>()
+        .await
+        .map_err(|e| format!("Respons tidak valid: {e}"))?;
+    Ok(parse_sync_job(&json))
+}
+
+/// Polls the live status & percentage of a lyrics-sync job on `api-tool.ariasdev.id`.
+pub async fn poll_localtools_sync(
+    http: &reqwest::Client,
+    video_id: &str,
+) -> Result<SyncJobStatus, String> {
+    let url = format!("{LOCALTOOLS_API}/api/v1/lyrics/status/{video_id}");
+    let resp = http
+        .get(&url)
+        .timeout(Duration::from_secs(10))
+        .send()
+        .await
+        .map_err(|e| format!("Gagal cek status sync: {e}"))?;
+    let status = resp.status();
+    if !status.is_success() {
+        let text = resp.text().await.unwrap_or_default();
+        return Err(format!("Status error {status}: {text}"));
+    }
+    let json = resp
+        .json::<Value>()
+        .await
+        .map_err(|e| format!("Respons status tidak valid: {e}"))?;
+    Ok(parse_sync_job(&json))
 }
 
 #[cfg(test)]

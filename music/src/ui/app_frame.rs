@@ -418,6 +418,7 @@ impl App {
             video_full: false,
             mini: mini::Mini::load(get),
             lyrics: None,
+            lyrics_sync: None,
             lyrics_extras: None,
             decorations_key: None,
             extras_asked: None,
