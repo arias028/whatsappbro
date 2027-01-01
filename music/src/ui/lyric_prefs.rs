@@ -127,11 +127,25 @@ impl Prefs {
         self.order.iter().filter(|(p, on)| *on && set.get(*p).is_some_and(usable)).map(|(p, _)| *p).collect()
     }
 
-    /// The source to show: the song's pick when it has lyrics, else the first in the
-    /// listener's order that does (`orderByPin`, then fall through on failure).
+    /// The source to show: the song's pick when it has lyrics, else the most synced
+    /// source available (`Word` > `Line` > `None`), breaking ties by the listener's order.
     pub fn choose(&self, video_id: &str, set: &LyricsSet) -> Option<Provider> {
         let available = self.available(set);
-        self.pins.get(video_id).filter(|p| available.contains(p)).copied().or_else(|| available.first().copied())
+        if let Some(pinned) = self.pins.get(video_id).filter(|p| available.contains(p)).copied() {
+            return Some(pinned);
+        }
+        available
+            .into_iter()
+            .max_by_key(|p| {
+                let sync_rank = set.get(*p).map_or(0u8, |l| match l.sync {
+                    crate::lyrics::Sync::Word => 2,
+                    crate::lyrics::Sync::Line => 1,
+                    crate::lyrics::Sync::None => 0,
+                });
+                let order_idx = self.order.iter().position(|(op, _)| op == p).unwrap_or(usize::MAX);
+                // Higher sync rank wins; among equal sync ranks, earlier in `self.order` wins.
+                (sync_rank, std::cmp::Reverse(order_idx))
+            })
     }
 
     /// Pick a source for one song (`pinForPick`: the listener's own first choice needs no pin).

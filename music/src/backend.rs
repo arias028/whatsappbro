@@ -165,7 +165,7 @@ pub enum Req {
     /// Romanization and translation for the lyric lines of one source.
     LyricsExtras { video_id: String, source: String, lines: Vec<String>, lang: Option<String>, target: String },
     /// Explicitly trigger Whisper lyrics sync on `api-tool.ariasdev.id` and poll progress.
-    SyncLyrics { video_id: String, plain_lyrics: Option<String>, title: String, artist: String, duration_ms: Option<u64> },
+    SyncLyrics { video_id: String, plain_lyrics: Option<String>, title: String, artist: String, duration_ms: Option<u64>, force: bool },
     /// Process cover art for the background; `key` is echoed back. `None`: the song has
     /// no cover (answered at once, with none).
     Art { key: String, url: Option<String> },

@@ -567,7 +567,7 @@ impl Backend {
                     let Some(extras) = self.translate.extras(&key, &lines, lang.as_deref(), &target).await else { return Ok(None) };
                     Resp::LyricsExtras { video_id, source, target, extras }
                 }
-                Req::SyncLyrics { video_id, plain_lyrics, title, artist, duration_ms } => {
+                Req::SyncLyrics { video_id, plain_lyrics, title, artist, duration_ms, force } => {
                     let http = self.http().clone();
                     let tx = self.tx.clone();
                     let wake = self.wake.clone();
@@ -583,7 +583,7 @@ impl Backend {
                             });
                             wake();
                         };
-                        match lyrics::start_localtools_sync(&http, &video_id, plain_lyrics.as_deref(), &title, &artist, duration_ms).await {
+                        match lyrics::start_localtools_sync(&http, &video_id, plain_lyrics.as_deref(), &title, &artist, duration_ms, force).await {
                             Ok(mut st) => {
                                 let finish_if_done = |st: &lyrics::SyncJobStatus| -> Option<Result<lyrics::Lyrics, String>> {
                                     if st.status == "done" {
@@ -1211,8 +1211,9 @@ impl Backend {
             self.lyrics.replace_cached(&t.id, grown.clone());
             grown
         };
-        // If no provider returned synced lyrics, check LocalTools S3 cache / Whisper sync.
-        if !set.sources.iter().any(|l| l.provider.sync() != lyrics::SyncKind::Unsynced) {
+        // Always check the shared LocalTools S3 cache (fast GET) so previously synced
+        // Enhanced LRC lyrics are immediately available without clicking Sync again.
+        {
             let plain_text = set
                 .sources
                 .iter()

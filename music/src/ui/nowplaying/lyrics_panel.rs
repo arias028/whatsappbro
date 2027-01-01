@@ -261,6 +261,7 @@ pub(in crate::ui) fn plain_lyrics(app: &mut App, ui: &mut Ui, rect: Rect, lyrics
                             title: t.title.clone(),
                             artist: t.artist_line(),
                             duration_ms,
+                            force: false,
                         });
                     }
                 }
@@ -537,6 +538,72 @@ pub(in crate::ui) fn lyric_options(app: &mut App, ui: &mut Ui) {
     }
     if mini_icon(&mut sub, icon::CHEVRON_LEFT, "Lyrics earlier (−0.1 s)", true).clicked() {
         app.lyric_prefs.set_song_offset(&id, shown, off - 0.1);
+    }
+    // Re-sync button so users can overwrite an incomplete or inaccurate S3 sync anytime.
+    let sync_state = app.lyrics_sync.as_ref().filter(|s| s.video_id == id).cloned();
+    let busy = sync_state.as_ref().is_some_and(|s| s.busy);
+    let sync_label = match sync_state.as_ref() {
+        Some(st) if st.busy => format!("Syncing {}%…", st.progress),
+        Some(st) if st.error.is_some() => "Retry re-sync".to_owned(),
+        _ => "Re-sync lyrics".to_owned(),
+    };
+    let (srow, sresp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), if busy { Sense::hover() } else { Sense::click() });
+    let sresp = named(sresp, "Re-sync lyrics");
+    let sresp = if busy { sresp } else { sresp.on_hover_cursor(egui::CursorIcon::PointingHand) };
+    let sh = theme::anim_bool(ui.ctx(), sresp.id.with("h"), !busy && sresp.hovered(), 0.12);
+    if sh > 0.0 {
+        ui.painter().rect_filled(srow, 7.0, theme::glass(0.10 * sh));
+    }
+    let scol = if busy {
+        Color32::from_rgb(120, 220, 150)
+    } else if sync_state.as_ref().is_some_and(|s| s.error.is_some()) {
+        Color32::from_rgb(255, 130, 130)
+    } else {
+        theme::text()
+    };
+    ui.painter().text(pos2(srow.left() + 12.0, srow.center().y), egui::Align2::LEFT_CENTER, &sync_label, theme::regular(14.0), scol);
+    if let Some(st) = sync_state.as_ref() {
+        if st.busy {
+            ui.ctx().request_repaint();
+        }
+    }
+    if !busy && sresp.clicked() {
+        let plain_text = set
+            .sources
+            .iter()
+            .find(|l| l.provider == crate::lyrics::Provider::YoutubePlain && !l.lines.is_empty())
+            .or_else(|| set.sources.iter().find(|l| !l.lines.is_empty()))
+            .map(|l| l.lines.iter().map(|ln| ln.text.as_str()).collect::<Vec<_>>().join("\n"));
+        let (title, artist, duration_ms) = app.current().map_or_else(
+            || (String::new(), String::new(), None),
+            |t| {
+                let dur = t
+                    .duration
+                    .map(|s| s as u64 * 1000)
+                    .or_else(|| app.audio.status.duration().map(|d| d.as_millis() as u64));
+                (t.title.clone(), t.artist_line(), dur)
+            },
+        );
+        app.lyrics_sync = Some(crate::ui::LyricsSyncUi {
+            video_id: id.clone(),
+            progress: 0,
+            stage: "starting".to_owned(),
+            error: None,
+            busy: true,
+        });
+        app.backend.request(crate::backend::Req::SyncLyrics {
+            video_id: id.clone(),
+            plain_lyrics: plain_text,
+            title,
+            artist,
+            duration_ms,
+            force: true,
+        });
+        ui.close();
+    }
+    if let Some(err) = sync_state.as_ref().and_then(|s| s.error.as_deref()) {
+        let (erow, _) = ui.allocate_exact_size(vec2(ui.available_width(), 18.0), Sense::hover());
+        text_at(ui, pos2(erow.left() + 12.0, erow.top()), err, theme::regular(11.0), Color32::from_rgb(255, 110, 110), erow.width() - 24.0);
     }
     if let Some(p) = pick.filter(|p| *p != shown) {
         app.lyric_prefs.pick(&id, set, p);

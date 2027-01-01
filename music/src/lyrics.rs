@@ -894,6 +894,7 @@ pub async fn start_localtools_sync(
     title: &str,
     artist: &str,
     duration_ms: Option<u64>,
+    force: bool,
 ) -> Result<SyncJobStatus, String> {
     let sync_url = format!("{LOCALTOOLS_API}/api/v1/lyrics/sync");
     let body = serde_json::json!({
@@ -902,6 +903,7 @@ pub async fn start_localtools_sync(
         "title": title,
         "artist": artist,
         "duration_ms": duration_ms,
+        "force": force,
     });
     let resp = http
         .post(&sync_url)
