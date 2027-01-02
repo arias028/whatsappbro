@@ -154,4 +154,47 @@ mod tests {
         assert!(bl.lines.iter().any(|l| l.timed_roman.len() > 3));
         assert_eq!(bl.songwriters, vec!["野田洋次郎"]);
     }
+
+    #[test]
+    fn lrc_clamps_overlapping_enhanced_lines() {
+        // Exact Doe08-cUxmQ overlap: line 0's last word ("tansah" at 23.36s) exceeded line 1 (22.96s).
+        let raw = "[00:21.76] <00:21.76>Saben <00:22.16>wayah <00:22.56>mapan <00:22.96>turu <00:23.36>tansah\n\
+                   [00:22.96] <00:22.96>Tansah <00:24.36>kelingan\n\
+                   [00:26.00] <00:26.00>End";
+        let l = parse_lrc(raw, 30_000);
+        assert_eq!(l.len(), 3);
+        assert_eq!(l[0].start + l[0].dur, l[1].start);
+        for p in l[0].parts.iter().filter(|p| !p.bg) {
+            assert!(p.start >= l[0].start);
+            assert!(p.start + p.dur <= l[1].start, "part exceeded next line: {p:?} vs {}", l[1].start);
+            assert!(p.dur >= 0);
+        }
+        assert!(l[0].parts.windows(2).all(|w| w[0].start <= w[1].start));
+    }
+
+    #[test]
+    fn lrc_handles_equal_and_reversed_timestamps() {
+        let raw = "[00:10.00] <00:10.00>Second <00:11.00>line\n\
+                   [00:05.00] <00:05.00>First <00:06.00>line\n\
+                   [00:10.00] <00:10.00>Same <00:10.50>start\n\
+                   [00:15.00] <00:15.00>Final";
+        let l = parse_lrc(raw, 20_000);
+        assert_eq!(l.len(), 4);
+        assert_eq!(l[0].text.trim(), "First line");
+        // Stable sort preserves order among lines sharing 00:10.00.
+        assert_eq!(l[1].text.trim(), "Second line");
+        assert_eq!(l[2].text.trim(), "Same start");
+        assert_eq!(l[1].dur, 0);
+        assert!(l[1].parts.iter().all(|p| p.start == l[1].start && p.dur == 0));
+        assert!(l.windows(2).all(|w| w[0].start <= w[1].start));
+    }
+
+    #[test]
+    fn lrc_caps_long_gap_word_duration() {
+        // 11s gap between "Sayang..." (47.48s) and "crito" (58.86s) must be capped at 2000 ms.
+        let raw = "[00:47.48] <00:47.48>Sayang... <00:58.86>crito <01:00.26>tresnone\n[01:03.00] Next";
+        let l = parse_lrc(raw, 70_000);
+        assert_eq!(l[0].parts[0].dur, 2000);
+        assert!(l[0].parts[0].start + l[0].parts[0].dur <= l[0].parts[1].start);
+    }
 }

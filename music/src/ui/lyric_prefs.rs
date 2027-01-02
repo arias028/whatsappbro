@@ -127,14 +127,10 @@ impl Prefs {
         self.order.iter().filter(|(p, on)| *on && set.get(*p).is_some_and(usable)).map(|(p, _)| *p).collect()
     }
 
-    /// The source to show: the song's pick when it has lyrics, else the most synced
-    /// source available (`Word` > `Line` > `None`), breaking ties by the listener's order.
-    pub fn choose(&self, video_id: &str, set: &LyricsSet) -> Option<Provider> {
-        let available = self.available(set);
-        if let Some(pinned) = self.pins.get(video_id).filter(|p| available.contains(p)).copied() {
-            return Some(pinned);
-        }
-        available
+    /// Default source when the song has no manual pin: the most synced source available
+    /// (`Word` > `Line` > `None`), breaking ties by the listener's order.
+    fn default_choice(&self, set: &LyricsSet) -> Option<Provider> {
+        self.available(set)
             .into_iter()
             .max_by_key(|p| {
                 let sync_rank = set.get(*p).map_or(0u8, |l| match l.sync {
@@ -148,9 +144,18 @@ impl Prefs {
             })
     }
 
-    /// Pick a source for one song (`pinForPick`: the listener's own first choice needs no pin).
+    /// The source to show: the song's manual pick when it has lyrics, else `default_choice`.
+    pub fn choose(&self, video_id: &str, set: &LyricsSet) -> Option<Provider> {
+        let available = self.available(set);
+        if let Some(pinned) = self.pins.get(video_id).filter(|p| available.contains(p)).copied() {
+            return Some(pinned);
+        }
+        self.default_choice(set)
+    }
+
+    /// Pick a source for one song: pin it unless it is already the automatic default choice.
     pub fn pick(&mut self, video_id: &str, set: &LyricsSet, p: Provider) {
-        if self.available(set).first() == Some(&p) {
+        if self.default_choice(set) == Some(p) {
             self.pins.remove(video_id);
         } else {
             self.pins.insert(video_id.to_owned(), p);
@@ -289,6 +294,28 @@ mod tests {
         assert_eq!(at(&p), (2, 3));
         p.pick("v", &s, Provider::LrclibSynced);
         assert_eq!(at(&p), (3, 3));
+    }
+
+    #[test]
+    fn switching_from_more_synced_source_pins_lower_sync_choice() {
+        use crate::lyrics::Sync;
+        let line = Line { start: 1000, dur: 1000, text: "la".into(), ..Default::default() };
+        let s = LyricsSet {
+            sources: vec![
+                Lyrics { lines: vec![line.clone()], sync: Sync::Line, provider: Provider::LyricsPlusRich, language: None, songwriters: vec![], unison: None },
+                Lyrics { lines: vec![line], sync: Sync::Word, provider: Provider::LocalToolsSynced, language: None, songwriters: vec![], unison: None },
+            ],
+        };
+        let mut p = Prefs::load(&|_| None);
+        // Default automatically prefers the more-synced LocalTools.
+        assert_eq!(p.choose("v", &s), Some(Provider::LocalToolsSynced));
+        // Switching to LyricsPlus MUST pin it and stay on LyricsPlus.
+        p.pick("v", &s, Provider::LyricsPlusRich);
+        assert_eq!(p.choose("v", &s), Some(Provider::LyricsPlusRich));
+        // Picking the automatic default (LocalTools) again clears the pin.
+        p.pick("v", &s, Provider::LocalToolsSynced);
+        assert!(p.pins.is_empty());
+        assert_eq!(p.choose("v", &s), Some(Provider::LocalToolsSynced));
     }
 
     #[test]

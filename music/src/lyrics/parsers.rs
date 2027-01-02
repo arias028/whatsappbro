@@ -909,33 +909,89 @@ pub fn parse_lrc(text: &str, song_ms: i32) -> Vec<Line> {
         }
         lines.push(Line { start: c, dur: u - c, text: b.trim().to_owned(), parts, ..Default::default() });
     }
+    // Stable sort keeps equal-timestamp lines in their original order while ensuring
+    // reversed lines from third-party providers cannot break `hard_end`.
+    lines.sort_by_key(|ln| ln.start);
+    const MAX_PART_DUR_MS: i32 = 2000;
+    const GAP_CAP_THRESHOLD_MS: i32 = 5000;
+
     let n = lines.len();
     for l in 0..n {
-        if l + 1 < n {
-            let next_start = lines[l + 1].start;
-            let a = &mut lines[l];
-            if a.dur == 0 {
-                a.dur = (next_start - a.start).max(0);
-            }
-            if !a.parts.is_empty() {
-                let mut c = next_start;
-                for f in &a.parts {
-                    c = c.max(f.start);
-                }
-                let last = a.parts.last_mut().unwrap();
-                last.dur = (next_start - last.start).max(0);
-                a.dur = (c - a.start).max(0);
-            }
+        let has_next = l + 1 < n;
+        let next_start = if has_next { lines[l + 1].start } else { song_ms };
+        let a = &mut lines[l];
+        let hard_end = if has_next {
+            next_start
+        } else if song_ms > a.start {
+            song_ms
         } else {
-            let a = &mut lines[l];
-            let i = song_ms - a.start;
-            if a.dur == 0 && i > 0 {
-                a.dur = i;
+            a.start
+        };
+
+        if has_next && hard_end <= a.start {
+            a.dur = 0;
+            for p in &mut a.parts {
+                if !p.bg {
+                    p.start = a.start;
+                    p.dur = 0;
+                }
             }
-            if let Some(last) = a.parts.last_mut() {
-                let u = song_ms - last.start;
-                if u > 0 {
-                    last.dur = u;
+            continue;
+        }
+
+        if has_next {
+            a.dur = (hard_end - a.start).max(0);
+        } else if a.dur == 0 && song_ms > a.start {
+            a.dur = song_ms - a.start;
+        }
+
+        let main_idx: Vec<usize> = a.parts.iter().enumerate().filter(|(_, p)| !p.bg).map(|(i, _)| i).collect();
+        if !main_idx.is_empty() {
+            let line_end = if has_next || song_ms > a.start { hard_end } else { a.start };
+            let mut needs_respread = false;
+            if line_end > a.start {
+                let mut prev_s = a.start;
+                for &idx in &main_idx {
+                    let s = a.parts[idx].start;
+                    if s < a.start || s >= line_end || s < prev_s {
+                        needs_respread = true;
+                        break;
+                    }
+                    prev_s = s;
+                }
+            }
+
+            if needs_respread && line_end > a.start {
+                let span = (line_end - a.start) as i64;
+                let count = main_idx.len() as i64;
+                for (pos, &idx) in main_idx.iter().enumerate() {
+                    let s = a.start + ((span * pos as i64) / count) as i32;
+                    let e = a.start + ((span * (pos as i64 + 1)) / count) as i32;
+                    a.parts[idx].start = s;
+                    a.parts[idx].dur = (e - s).max(0);
+                }
+            } else {
+                for (pos, &idx) in main_idx.iter().enumerate() {
+                    let start = a.parts[idx].start;
+                    let limit = if pos + 1 < main_idx.len() {
+                        a.parts[main_idx[pos + 1]].start
+                    } else if has_next || song_ms > a.start {
+                        line_end
+                    } else {
+                        start + a.parts[idx].dur.max(0)
+                    };
+                    let mut dur = if pos + 1 < main_idx.len() {
+                        (limit - start).max(0)
+                    } else if has_next || song_ms > a.start {
+                        (limit - start).max(0)
+                    } else {
+                        a.parts[idx].dur.max(0)
+                    };
+                    // Prevent a single word from stretching across a long instrumental gap.
+                    if dur > GAP_CAP_THRESHOLD_MS {
+                        dur = MAX_PART_DUR_MS;
+                    }
+                    a.parts[idx].dur = dur;
                 }
             }
         }
